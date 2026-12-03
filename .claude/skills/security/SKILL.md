@@ -74,6 +74,17 @@ same machine (it can talk to the host the same way the browser does).
 - Cookies/headers forwarded from the page are kept in memory for that session only and sent only to the origin they
   came from.
 
+### Packaging and releases
+- Installers put drift-host where only root (macOS, Linux) or the user (Windows, per-user) can write, register it for
+  exactly one extension id, change no `PATH`, and remove everything on uninstall. `host/packaging/verify_install.py`
+  checks all of it in CI on every OS: keep it passing, and extend it when an installer gains a file.
+- GitHub Actions pinned to commit SHAs; build tools pinned (nfpm, Inno Setup, PyInstaller, pip-audit). Never put
+  `${{ }}` inside a `run:` script: pass values through `env:` (they may come from files a PR can edit).
+- CI runs `npm audit --audit-level=high` and `pip-audit` on the locked runtime dependencies; a new advisory blocks
+  until fixed or explained here.
+- Releases carry `SHA256SUMS` and build-provenance attestations; PyPI publishing uses trusted publishing (no stored
+  token); signing secrets live only in the release job's environment.
+
 ### Credentials and install
 - Pairing credentials: user data dir, file mode 0600 (ACL'd to the user on Windows), never logged.
 - The native-host manifest lists only the drift extension id in `allowed_origins`; the launcher path is absolute.
@@ -89,3 +100,5 @@ same machine (it can talk to the host the same way the browser does).
 - [ ] Relay: interface-bound, token-scoped, stopped with the session, no open proxy?
 - [ ] Credentials stored with restrictive permissions, never sent to the extension?
 - [ ] New dependency: free/OSS, lockfile updated, `npm audit` / Dependabot clean?
+- [ ] Workflow change: actions SHA-pinned, no `${{ }}` in `run:`, least permissions per job?
+- [ ] Installer change: `verify_install.py` still covers every file and registration it creates?

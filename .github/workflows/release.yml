@@ -35,6 +35,11 @@ jobs:
         name: The tag must name the version in the files
         run: |
           version="$(jq -r .version extension/package.json)"
+          # Only a plain version goes on: it ends up in file names and commands (and comes from a file a PR can edit).
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta|rc)\.[0-9]+)?$ ]]; then
+            echo "::error::not a release version: $version"
+            exit 1
+          fi
           if [[ "$GITHUB_REF_TYPE" == "tag" && "$GITHUB_REF_NAME" != "v$version" ]]; then
             echo "::error::tag $GITHUB_REF_NAME doesn't match version $version (scripts/set-version.sh)"
             exit 1
@@ -43,9 +48,11 @@ jobs:
           [[ "$version" == *-* ]] && echo "prerelease=true" >> "$GITHUB_OUTPUT" || echo "prerelease=false" >> "$GITHUB_OUTPUT"
 
       - name: Release notes exist
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
           if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
-            scripts/release-notes.sh "${{ steps.version.outputs.version }}" > /dev/null
+            scripts/release-notes.sh "$VERSION" > /dev/null
           fi
 
   # Every check a pull request gets; on a tag, the installers are built for the Chrome Web Store id and kept.
@@ -70,10 +77,12 @@ jobs:
 
       - name: The Chrome Web Store zip
         working-directory: extension
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
         run: |
           npm ci
           npm run build
-          cd dist && zip -qr "../drift-extension-${{ needs.version.outputs.version }}.zip" . -x "*.map"
+          cd dist && zip -qr "../drift-extension-$VERSION.zip" . -x "*.map"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

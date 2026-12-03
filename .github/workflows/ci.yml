@@ -82,6 +82,12 @@ jobs:
       - name: Test
         run: uv run pytest
 
+      - name: Audit dependencies
+        if: runner.os == 'Linux'
+        run: |
+          uv export --locked --no-dev --no-emit-project --format requirements-txt > "$RUNNER_TEMP/requirements.txt"
+          uvx pip-audit==2.10.1 --disable-pip --require-hashes -r "$RUNNER_TEMP/requirements.txt"
+
   # The packaged drift-host and its installer per OS (release design steps 3-4): build, smoke-test, install on this
   # fresh machine, verify every browser registration, uninstall, verify nothing is left.
   host-package:
