@@ -90,6 +90,13 @@ drift's icon appears in the toolbar (16 px, often on a dark toolbar), on `chrome
   build stays dependency-free) and referenced from `manifest.json` (`icons`, `action.default_icon`). Use
   `stop-opacity`, not 8-digit hex colours, so every SVG renderer agrees. Installer icons come from the same sources.
 
+## Store images
+
+`scripts/render-store-assets.sh` renders the Chrome Web Store screenshots (1280×800) and promo tile (440×280) into
+`docs/store/` from the real built extension, with scenes in `docs/store/scenes/` (a stubbed `chrome`, invented
+names and titles, vector artwork instead of real video frames). Re-render after any visible change, and look at each
+image: a scene must show what drift really does (e.g. the remote covers the page's video while the TV streams it).
+
 ## Exploring and verifying visuals
 
 - **Explore on a design canvas** (Artifact "Design" type): 2–4 directions along axes you can name, each with an
