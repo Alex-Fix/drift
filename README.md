@@ -37,7 +37,6 @@ drift comes in two parts: the browser extension, and **drift-host**, a small com
    | Your system | Download |
    |---|---|
    | macOS, Apple Silicon (M1 and later) | `drift-host-<version>-macos-arm64.pkg` |
-   | macOS, Intel | `drift-host-<version>-macos-x86_64.pkg` |
    | Windows | `drift-host-<version>-windows-x64-setup.exe` |
    | Linux (Debian, Ubuntu, …) | `drift-host_<version>_amd64.deb` |
    | Linux (Fedora, openSUSE, …) | `drift-host-<version>-1.x86_64.rpm` |
@@ -60,6 +59,7 @@ After one session ends, a TV can take up to 20 seconds before it accepts the nex
 | | |
 |---|---|
 | **TVs** | AirPlay 2 TVs that pair with a PIN. Tested on a Samsung (UCU7000 / UE55CU7100). |
+| **Macs** | Apple Silicon. Intel Macs aren't supported by the installer (a library drift needs no longer supports them); developers can run drift-host from source. |
 | **Not supported** | Apple TV, Macs and other receivers that require Apple's FairPlay (shown as "can't mirror"). |
 | **Never sent** | Videos protected by DRM (Netflix, Disney+ and similar). |
 | **Mirrored, not streamed** | Players without a plain video address (YouTube and most streaming sites), and videos that need your login. Some MP4 files a TV refuses; drift notices within seconds and mirrors them instead. |

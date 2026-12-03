@@ -95,8 +95,9 @@ jobs:
       fail-fast: false
       matrix:
         # Linux: the oldest Ubuntu GitHub offers, so the bundled Python runs on distributions with an older glibc.
-        # macOS: Apple Silicon and Intel, one .pkg each.
-        os: [ubuntu-22.04, macos-latest, macos-15-intel, windows-latest]
+        # macOS: Apple Silicon only. cryptography (50+) no longer publishes Intel Mac wheels; built from source it links
+        # an OpenSSL that clashes with the one PyInstaller bundles (release design, open question 2).
+        os: [ubuntu-22.04, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     env:
