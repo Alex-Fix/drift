@@ -4,12 +4,20 @@ on:
   push:
     branches: [main]
   pull_request:
+  # The release workflow runs the same checks and keeps the installers they tested.
+  workflow_call:
+    inputs:
+      release:
+        description: Build the installers for the Chrome Web Store extension id (refuses the test id)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  # github.workflow is the caller's name when the release workflow runs this one: the two never cancel each other.
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -81,12 +89,15 @@ jobs:
       fail-fast: false
       matrix:
         # Linux: the oldest Ubuntu GitHub offers, so the bundled Python runs on distributions with an older glibc.
-        os: [ubuntu-22.04, macos-latest, windows-latest]
+        # macOS: Apple Silicon and Intel, one .pkg each.
+        os: [ubuntu-22.04, macos-latest, macos-15-intel, windows-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     env:
       UV_PYTHON: "3.13" # what release builds bundle
-      DRIFT_EXTENSION_ID: abcdefghijklmnopabcdefghijklmnop # a test id until the store id is in install.py
+      # A test id, except for releases: they must use the Chrome Web Store id (install.py STORE_EXTENSION_ID), and
+      # build-installer.sh fails while there is none.
+      DRIFT_EXTENSION_ID: ${{ inputs.release && '' || 'abcdefghijklmnopabcdefghijklmnop' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -112,7 +123,10 @@ jobs:
 
       - name: Build the installer
         shell: bash
-        run: scripts/build-installer.sh
+        run: |
+          scripts/build-installer.sh
+          id="${DRIFT_EXTENSION_ID:-$(cd host && uv run python -c 'from drift_host.install import STORE_EXTENSION_ID as i; print(i)')}"
+          echo "DRIFT_INSTALLED_ID=$id" >> "$GITHUB_ENV"
 
       - name: Install (macOS)
         if: runner.os == 'macOS'
@@ -137,7 +151,7 @@ jobs:
       - name: Verify the install
         working-directory: host
         shell: bash
-        run: uv run python packaging/verify_install.py installed "$DRIFT_INSTALLED" "$DRIFT_EXTENSION_ID"
+        run: uv run python packaging/verify_install.py installed "$DRIFT_INSTALLED" "$DRIFT_INSTALLED_ID"
 
       - name: Uninstall (macOS)
         if: runner.os == 'macOS'
@@ -159,7 +173,19 @@ jobs:
       - name: Verify nothing is left
         working-directory: host
         shell: bash
-        run: uv run python packaging/verify_install.py removed "$DRIFT_INSTALLED" "$DRIFT_EXTENSION_ID"
+        run: uv run python packaging/verify_install.py removed "$DRIFT_INSTALLED" "$DRIFT_INSTALLED_ID"
+
+      - name: Keep the tested installers
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: installers-${{ matrix.os }}
+          path: |
+            artifacts/installers/*.pkg
+            artifacts/installers/*.exe
+            artifacts/installers/*.deb
+            artifacts/installers/*.rpm
+          if-no-files-found: error
+          retention-days: 14
 
   scripts:
     runs-on: ubuntu-latest
