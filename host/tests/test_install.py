@@ -70,16 +70,19 @@ SYSTEM_DIRS = {
 }
 
 
+EXE = Path("/opt/drift/drift-host/drift-host")
+
+
 @pytest.mark.parametrize(("system", "browser"), list(SYSTEM_DIRS))
 def test_system_manifests_go_where_each_browser_reads_them(system: System, browser: Browser) -> None:
-    p = plan(browser, EXTENSION_ID, system=system, home=HOME, data_dir=DATA, python="python3", scope="system")
+    p = plan(browser, EXTENSION_ID, system=system, home=HOME, data_dir=DATA, python="", executable=EXE, scope="system")
     assert p.manifest == Path(SYSTEM_DIRS[(system, browser)]) / f"{HOST_NAME}.json"
 
 
 @pytest.mark.parametrize("system", ["darwin", "linux"])
 @pytest.mark.parametrize("scope", ["user", "system"])
 def test_brave_reads_chromes_locations_on_macos_and_linux(system: System, scope: Scope) -> None:
-    where = {"system": system, "home": HOME, "data_dir": DATA, "python": "python3", "scope": scope}
+    where = {"system": system, "home": HOME, "data_dir": DATA, "python": "", "executable": EXE, "scope": scope}
     brave = plan("brave", EXTENSION_ID, **where)  # type: ignore[arg-type]
     chrome = plan("chrome", EXTENSION_ID, **where)  # type: ignore[arg-type]
     assert brave.manifest == chrome.manifest
@@ -99,7 +102,9 @@ def test_a_packaged_build_needs_no_launcher(system: System) -> None:
 
 
 def test_browsers_sharing_a_location_get_one_manifest() -> None:
-    all_ = plans(BROWSERS, EXTENSION_ID, system="linux", home=HOME, data_dir=DATA, python="python3", scope="system")
+    all_ = plans(
+        BROWSERS, EXTENSION_ID, system="linux", home=HOME, data_dir=DATA, python="", executable=EXE, scope="system"
+    )
     manifests = [p.manifest.parent for p in all_]
     assert len(manifests) == len(set(manifests)) == 3  # chrome (+brave), chromium (+vivaldi), edge
 
@@ -127,3 +132,8 @@ def test_windows_writes_each_registry_key_once() -> None:
     all_ = plans(BROWSERS, EXTENSION_ID, system="win32", home=HOME, data_dir=DATA, python="python.exe")
     keys = [p.registry_key for p in all_]
     assert len(keys) == len(set(keys)) == 4  # Vivaldi reads Chrome's key
+
+
+def test_system_wide_registration_needs_the_packaged_host() -> None:
+    with pytest.raises(ValueError, match="packaged"):
+        plan("chrome", EXTENSION_ID, system="linux", home=HOME, data_dir=DATA, python="python3", scope="system")

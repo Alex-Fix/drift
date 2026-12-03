@@ -108,3 +108,34 @@ docks below or above it in tab capture (the TV gets that part of the screen).
 The browser starts `drift-host` when the service worker connects and stops it when the port closes, which ends any
 session. While mirroring, the media port keeps the service worker alive; while a stream plays, the open native port
 and the host's status every second do.
+
+## Packaging and releases
+
+drift ships as the extension (Chrome Web Store) plus drift-host, packaged per system. Design:
+[`plans/2026-11-25-release-1.0-design.md`](plans/2026-11-25-release-1.0-design.md); checklist: [`release.md`](release.md).
+
+```
+ host source ──PyInstaller (scripts/build-host.sh)──► drift-host/ (one folder, Python included)
+      │                                                   │  drift-host check + smoke test (--version, hello)
+      │                                                   ▼
+      │                         scripts/build-installer.sh (host/packaging/…)
+      │            ┌─────────────────────┬──────────────────────────┬───────────────────────┐
+      │            ▼                     ▼                          ▼                       │
+      │   macOS .pkg (arm64, x86_64)  Windows setup .exe        Linux .deb / .rpm            │
+      │   /Library/Application        %LOCALAPPDATA%\Programs   /opt/drift                   │
+      │   Support/drift, root-owned   \drift, per user          root-owned                   │
+      │   postinstall: install        [Run]: install            postinstall: install         │
+      │     --system (all browsers)     (HKCU, all browsers)      --system (all browsers)    │
+      │            └──────── CI: install → verify_install.py → uninstall → verify ─────────┘
+      ▼
+ uv build ──► wheel + sdist (PyPI, trusted publishing)
+```
+
+- **Registration** (`drift_host/install.py`): one native-messaging manifest per distinct browser location, naming
+  the packaged executable and allowing only the Web Store extension id. Locations were checked against each browser's
+  source or binary (Brave reads Chrome's on macOS and Linux).
+- **Release** (`release.yml`, on `v*` tags): CI as a reusable workflow, with the installers it tested kept as the
+  release files; the store zip; PyPI packages; `SHA256SUMS` and build-provenance attestations; a draft GitHub
+  Release. On PRs that touch packaging, the same as a dry run.
+- **The popup** asks drift-host its version on open, and offers the download (a fixed link to the Releases page) when
+  it's missing or older than the extension's major version.

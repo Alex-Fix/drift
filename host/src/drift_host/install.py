@@ -107,6 +107,10 @@ def plan(
         raise ValueError("extension id: 32 letters a-p, as shown on chrome://extensions")
     if scope == "system" and system == "win32":
         raise ValueError("Windows installs per user (the installer needs no admin rights): use the user scope")
+    if scope == "system" and executable is None:
+        # From source the manifest would name a launcher in the current (root's) data directory, which other users'
+        # browsers can't read.
+        raise ValueError("system-wide registration is for the installers' packaged drift-host; register per user")
     launcher: Path | None = None
     launcher_text: str | None = None
     if executable is None:
