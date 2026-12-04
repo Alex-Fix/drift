@@ -85,5 +85,6 @@ creditworthiness or for lending.
 
 ## Distribution
 
-Public, all regions. The first upload is done by hand; it gives drift its permanent extension id, which goes into
-`host/src/drift_host/install.py` (`STORE_EXTENSION_ID`) and the installers (release design step 10).
+Public, all regions. Extension id: `oggklijkemjdmchnglnfodcbicpjcmdn` (first draft upload, 2026-12-04), in
+`host/src/drift_host/install.py` (`STORE_EXTENSION_ID`), the installers, and, through the store's public key in
+`extension/build.mjs`, every development build. Upload `npm run build:store` output only: it has no `key`.

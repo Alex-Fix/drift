@@ -137,3 +137,10 @@ def test_windows_writes_each_registry_key_once() -> None:
 def test_system_wide_registration_needs_the_packaged_host() -> None:
     with pytest.raises(ValueError, match="packaged"):
         plan("chrome", EXTENSION_ID, system="linux", home=HOME, data_dir=DATA, python="python3", scope="system")
+
+
+def test_the_store_extension_id_is_well_formed() -> None:
+    from drift_host.install import STORE_EXTENSION_ID
+
+    assert STORE_EXTENSION_ID is not None
+    plan("chrome", STORE_EXTENSION_ID, system="linux", home=HOME, data_dir=DATA, python="python3")  # validates it

@@ -29,9 +29,10 @@ BROWSERS: tuple[Browser, ...] = ("chrome", "chromium", "edge", "brave", "vivaldi
 type System = Literal["darwin", "linux", "win32"]
 type Scope = Literal["user", "system"]
 
-# The Chrome Web Store id of the published extension: the default for `drift-host install`. Set after the first
-# store upload (release design step 10); until then --extension-id is required.
-STORE_EXTENSION_ID: str | None = None
+# The Chrome Web Store id of the drift extension (assigned at the first store upload, 2026-12-04): the default for
+# `drift-host install` and the one extension the installers register drift-host for. `None` would make
+# --extension-id required and release builds fail.
+STORE_EXTENSION_ID: str | None = "oggklijkemjdmchnglnfodcbicpjcmdn"
 
 _EXTENSION_ID = re.compile(r"[a-p]{32}")
 

@@ -2,7 +2,7 @@
 # Build this OS's installer around the packaged drift-host (run scripts/build-host.sh first):
 #   macOS → .pkg · Windows → .exe (Inno Setup) · Linux → .deb and .rpm (nfpm).   Output: artifacts/installers/
 # The installer registers drift-host for one extension id: DRIFT_EXTENSION_ID, else the Chrome Web Store id
-# (install.py STORE_EXTENSION_ID, set once the extension is published).
+# (install.py STORE_EXTENSION_ID).
 # Usage: [DRIFT_EXTENSION_ID=<32 letters a-p>] scripts/build-installer.sh
 source "$(dirname "$0")/_common.sh"
 require uv

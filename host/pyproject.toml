@@ -1,6 +1,6 @@
 [project]
 name = "drift-host"
-version = "0.1.0"
+version = "1.0.0rc1"
 description = "Native-messaging host for the drift browser extension: discovers AirPlay receivers and streams to them."
 readme = "README.md"
 license = "MIT"

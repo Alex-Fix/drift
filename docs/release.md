@@ -5,12 +5,14 @@ workflow can't: try it on a real TV, publish, and submit to the Chrome Web Store
 
 ## One-time setup
 
-- [ ] **Chrome Web Store:** a developer account (one-time fee) with 2-step verification. Upload the extension zip from
-      a release by hand as the first draft: the store assigns drift's permanent id.
+- [x] **Chrome Web Store:** a developer account (one-time fee) with 2-step verification. Upload the extension zip from
+      a release by hand as the first draft: the store assigns drift's permanent id. Done 2026-12-04: the id is
+      `oggklijkemjdmchnglnfodcbicpjcmdn`.
       - Put that id in `host/src/drift_host/install.py` (`STORE_EXTENSION_ID`). Releases refuse to build installers
         without it.
-      - Put the item's public key as `key` in the development manifest, so unpacked builds share the id; the store zip
-        stays without it.
+      - Put the item's public key in `extension/build.mjs` (`STORE_KEY`): development builds (`npm run build`) carry it
+        as `key`, so unpacked builds share the id; `npm run build:store` (the release's zip) leaves it out. The build
+        checks that the key, its id and `STORE_EXTENSION_ID` agree.
       - The listing text, images and privacy answers are in `docs/store/listing.md`.
 - [ ] **PyPI:** an account. On the `drift-host` project (or as a pending publisher, before the first upload), add a
       trusted publisher: owner `Alex-Fix`, repository `drift`, workflow `release.yml`, environment `pypi`. Create the

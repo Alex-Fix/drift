@@ -3,9 +3,11 @@
 All notable changes to drift. The extension and the host share one version
 ([semantic versioning](https://semver.org/)); the format follows [Keep a Changelog](https://keepachangelog.com/).
 
-## [Unreleased] — to be 1.0.0
+## [Unreleased]
 
-The first public release.
+## [1.0.0-rc.1] — 2026-12-04
+
+The first public release candidate.
 
 ### Added
 - **Send to TV**: one button picks the best way to get a page's video onto an AirPlay 2 TV.
@@ -23,10 +25,21 @@ The first public release.
   play/pause, ±10 s, seeking, and Bring back, which continues on the page where the TV was.
 - **Pairing** with AirPlay receivers from the popup (PIN shown on the TV).
 - **Icons** ("Holo frame").
-- `drift-host` developer commands: `scan`, `pair`, `mirror-file`, `stream-url`, `install`/`uninstall`.
+- **Installers for drift-host:** a `.pkg` for macOS (Apple Silicon), a per-user setup `.exe` for Windows, `.deb` and
+  `.rpm` packages for Linux. They register drift-host with Chrome, Chromium, Edge, Brave and Vivaldi for the Chrome
+  Web Store extension only.
+- **A companion-app card** in the popup when drift-host is missing or too old, with a download for your system.
+- `drift-host` developer commands: `scan`, `pair`, `mirror-file`, `stream-url`, `check`, `install`/`uninstall`
+  (`--system` for every user), `--version`.
 
 ### Security
 - DRM-protected video is never captured or sent. Nothing leaves the local network: no accounts, no telemetry.
 - The host validates every message; only http(s) URLs reach a receiver; pairing credentials are stored owner-only.
+- Release files come with SHA-256 checksums and build-provenance attestations.
 
-[Unreleased]: https://github.com/Alex-Fix/drift/commits/main
+### Known limitations
+- macOS installers are for Apple Silicon only: `cryptography` no longer publishes packages for Intel Macs.
+- The installers aren't signed yet; [docs/install.md](docs/install.md) shows what to click.
+
+[Unreleased]: https://github.com/Alex-Fix/drift/compare/v1.0.0-rc.1...HEAD
+[1.0.0-rc.1]: https://github.com/Alex-Fix/drift/releases/tag/v1.0.0-rc.1
