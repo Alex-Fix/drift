@@ -1,0 +1,58 @@
+<!doctype html>
+<!-- One store screenshot (1280×800): a headline beside a browser window with drift's popup and/or page remote.
+     ?theme=midnight|daylight|neon &view=send|stream|mirror &popup=1|0 &remote=stream &art=mountains|concert
+     &h=<headline> &s=<subline> -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+  :root { --bg: #0b0d14; --text: #eef1f8; --muted: #9aa3bd; --glow: rgba(122, 162, 255, 0.18); }
+  :root[data-theme="daylight"] { --bg: #eef1f6; --text: #14161c; --muted: #4a5163; --glow: rgba(47, 107, 255, 0.12); }
+  :root[data-theme="neon"] { --bg: #07060b; --text: #f2eefc; --muted: #a49cc0; --glow: rgba(255, 79, 216, 0.16); }
+  body { margin: 0; width: 1280px; height: 800px; overflow: hidden; position: relative; font-family: system-ui, sans-serif;
+    background: radial-gradient(900px 600px at 82% 40%, var(--glow), transparent 70%), var(--bg); color: var(--text); }
+  .copy { position: absolute; left: 72px; top: 0; bottom: 0; width: 400px; display: flex; flex-direction: column; justify-content: center; gap: 22px; }
+  .brand { display: flex; align-items: center; gap: 12px; font-weight: 700; font-size: 22px; letter-spacing: -0.01em; }
+  .brand img { width: 44px; height: 44px; }
+  h1 { margin: 0; font-size: 46px; line-height: 1.08; letter-spacing: -0.025em; font-weight: 750; text-wrap: balance; }
+  p { margin: 0; font-size: 19px; line-height: 1.5; color: var(--muted); text-wrap: pretty; }
+  .window { position: absolute; left: 540px; top: 72px; width: 680px; height: 656px; border-radius: 14px; overflow: hidden;
+    background: #ffffff; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.06); }
+  .toolbar { height: 52px; background: #e9ebef; display: flex; align-items: center; gap: 12px; padding: 0 14px; }
+  .dots { display: flex; gap: 7px; } .dots i { width: 12px; height: 12px; border-radius: 6px; background: #c6cad3; display: block; }
+  .omnibox { flex: 1; height: 30px; border-radius: 15px; background: #ffffff; display: flex; align-items: center; padding: 0 14px; color: #6b7280; font-size: 13px; }
+  .action { width: 32px; height: 32px; border-radius: 16px; display: grid; place-items: center; background: #d5d9e2; }
+  .action img { width: 20px; height: 20px; }
+  .content { display: block; width: 680px; height: 604px; border: 0; }
+  .popup { position: absolute; left: 846px; top: 122px; width: 360px; height: 590px; border: 0; border-radius: 10px;
+    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(0, 0, 0, 0.12); background: #151927; }
+</style>
+</head>
+<body>
+<div class="copy">
+  <div class="brand"><img src="icons/icon-128.png" alt=""><span>drift</span></div>
+  <h1 id="h"></h1>
+  <p id="s"></p>
+</div>
+<div class="window">
+  <div class="toolbar"><div class="dots"><i></i><i></i><i></i></div><div class="omnibox" id="address"></div><div class="action"><img src="icons/icon-32.png" alt=""></div></div>
+  <iframe class="content" id="page"></iframe>
+</div>
+<iframe class="popup" id="popup" hidden></iframe>
+<script>
+  const q = new URLSearchParams(location.search);
+  const theme = q.get("theme") ?? "midnight";
+  document.documentElement.dataset.theme = theme;
+  document.getElementById("h").textContent = q.get("h") ?? "";
+  document.getElementById("s").textContent = q.get("s") ?? "";
+  const slug = q.get("art") === "concert" ? "late-night-concert" : "mountain-timelapse";
+  document.getElementById("address").textContent = `wanderframe.example/watch/${slug}`;
+  document.getElementById("page").src = `page.html?theme=${theme}&remote=${q.get("remote") ?? ""}&art=${q.get("art") ?? ""}`;
+  if (q.get("popup") !== "0") {
+    const popup = document.getElementById("popup");
+    popup.hidden = false;
+    popup.src = `popup.html?theme=${theme}&view=${q.get("view") ?? "send"}`;
+  }
+</script>
+</body>
+</html>

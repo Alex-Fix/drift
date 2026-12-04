@@ -1,0 +1,51 @@
+<!doctype html>
+<!-- A made-up video web page for the store screenshots: ?art=mountains|concert picks the video;
+     ?remote=stream shows drift's page remote over it, as while the TV streams it. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+  body { margin: 0; font: 14px/1.5 system-ui, sans-serif; background: #f6f7f9; color: #1d2230; }
+  header { height: 52px; display: flex; align-items: center; gap: 14px; padding: 0 28px; background: #ffffff; border-bottom: 1px solid #e6e8ee; }
+  .logo { width: 26px; height: 26px; border-radius: 7px; background: #ff7a59; }
+  .name { font-weight: 700; font-size: 16px; }
+  nav { display: flex; gap: 18px; margin-left: 24px; color: #6b7280; }
+  main { padding: 22px 28px; }
+  video { display: block; width: 100%; aspect-ratio: 16 / 9; border-radius: 12px; background: #000 center / cover no-repeat; }
+  h1 { font-size: 20px; margin: 16px 0 4px; }
+  .meta { color: #6b7280; }
+  .line { height: 10px; border-radius: 5px; background: #e3e6ec; margin-top: 12px; }
+</style>
+<script>
+  // The page remote listens on chrome.runtime.onMessage: capture its listener to show it, like the background does.
+  const q = new URLSearchParams(location.search);
+  let listener;
+  window.chrome = {
+    runtime: { id: "drift", onMessage: { addListener(l) { listener = l; } }, sendMessage: async () => ({}) },
+    storage: { local: { get: async () => ({ theme: q.get("theme") ?? "midnight" }) } },
+  };
+</script>
+<script src="overlay.js"></script>
+</head>
+<body>
+<header><span class="logo"></span><span class="name">Wanderframe</span><nav><span>Explore</span><span>Series</span><span>Saved</span></nav></header>
+<main>
+  <video id="video"></video>
+  <h1 id="title"></h1>
+  <div class="meta" id="meta"></div>
+  <div class="line" style="width: 70%"></div>
+  <div class="line" style="width: 52%"></div>
+</main>
+<script>
+  const concert = q.get("art") === "concert";
+  document.getElementById("video").poster = concert ? "art-concert.svg" : "art-mountains.svg";
+  document.getElementById("title").textContent = concert ? "Late-night concert, live" : "Mountain timelapse — 4K";
+  document.getElementById("meta").textContent = concert ? "Live · Music" : "12:34 · Landscapes";
+  if (q.get("remote") === "stream") {
+    const send = (m) => listener(m, { id: "drift" }, () => {});
+    send({ kind: "drift-overlay", action: "show", index: 0, mode: "stream", receiver: "Living Room TV" });
+    send({ kind: "drift-overlay", action: "update", state: "playing", position: 341, duration: 754, buffered: 42 });
+  }
+</script>
+</body>
+</html>

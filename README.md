@@ -1,90 +1,87 @@
-# drift
+<p align="center"><img src="extension/src/icons/icon-128.png" width="96" height="96" alt=""></p>
 
-Send the video you're watching in Chrome (or another Chromium browser) to an AirPlay 2 TV — from macOS, Linux or
-Windows. One button, **Send to TV**, picks the best way:
+<h1 align="center">drift</h1>
 
-- **Play on TV** — when the video has a plain address the TV can fetch (MP4/MOV or HLS), the TV plays it itself, in
-  full quality; the browser only sends commands.
-- **Mirroring** — for everything else (and when the TV can't play the address), the page's video is encoded with the
-  browser's hardware encoder and streamed to the TV: picture and sound in sync, up to 4K.
+<p align="center">Send the video you're watching in your browser to your AirPlay TV.<br>
+Chrome, Edge, Brave and other Chromium browsers · macOS, Windows and Linux</p>
 
-While the video is on the TV, a remote sits over it on the page (play/pause, ±10 s, **Bring back**), and the popup
-shows what's playing with Stats for nerds.
+![drift's popup: pick a TV and a video on the page, then Send to TV](docs/store/screenshot-1-send.png)
 
-- **Extension** — finds the videos, chooses the mode, captures and encodes when mirroring, and draws the popup and
-  the page remote.
-- **Host** (`drift-host`) — a small Python program the browser starts on demand. It pairs with the TV and speaks
-  AirPlay 2: the playback queue for Play on TV, screen mirroring (encrypted H.264/HEVC video and audio on the TV's
-  clock) for the rest.
+## What it does
 
-Nothing leaves your network: no accounts, no cloud, no telemetry. DRM-protected video is never captured.
+Press **Send to TV** and drift picks the best way to get the video there:
 
-## What works with it
+- **Play on TV.** When a video has a plain address (MP4 or HLS), your TV fetches and plays it itself, in full quality.
+  Your computer only sends commands, so it stays free while you watch.
+- **Mirroring** for everything else, YouTube included. drift encodes the page's video with your computer's graphics
+  hardware, up to 4K at 60 frames per second, with the sound on the TV. If the TV can't play a video's address, drift
+  switches to mirroring by itself.
 
-| Receiver | Status |
+While the video is on the TV, **a remote sits on the page**: pause, seek, skip 10 seconds, or **Bring back** to
+continue on the page where the TV was. The popup shows what's playing, with **Stats for nerds** if you're curious, in
+three themes: Midnight Glass and Daylight follow your system, and Neon Cinema is there when you want it.
+
+| ![The TV streams the video itself](docs/store/screenshot-2-stream.png) | ![A remote right on the page](docs/store/screenshot-3-remote.png) |
 |---|---|
-| AirPlay 2 TVs with HomeKit pairing (tested: Samsung UCU7000 / UE55CU7100) | ✅ Play on TV (HLS, MP4); mirroring H.264 up to 1080p60, HEVC up to 4K60, sound in sync |
-| Apple TV, Macs, other receivers that require FairPlay | ❌ shown as "can't mirror" — drift doesn't implement FairPlay |
+| ![Mirroring, with Stats for nerds](docs/store/screenshot-4-mirror.png) | ![Three themes](docs/store/screenshot-5-themes.png) |
 
-Video quality is picked per machine: HEVC 4K60 with a hardware HEVC encoder, otherwise H.264 1080p60 and lower, and it
-steps down by itself if the encoder or the network can't keep up.
+## Install
 
-## Setup
+drift comes in two parts: the browser extension, and **drift-host**, a small companion app that talks to your TV.
 
-Requirements: Chrome/Edge/Brave/Vivaldi with WebCodecs, Node 24+, [uv](https://docs.astral.sh/uv/) (Python ≥ 3.12).
-`scripts/doctor.sh` checks them.
+1. **The extension** from the Chrome Web Store. *The listing is on its way; until then, the extension is in each
+   [release](https://github.com/Alex-Fix/drift/releases) as `drift-extension-<version>.zip` (unzip it, then on
+   `chrome://extensions` turn on Developer mode and choose **Load unpacked**).*
+2. **drift-host** from the [latest release](https://github.com/Alex-Fix/drift/releases/latest):
 
-```bash
-cd extension && npm ci && npm run build      # chrome://extensions → Developer mode → Load unpacked → extension/dist
-cd host && uv sync
-scripts/install-host.sh --extension-id <id>  # the id shown on the drift card in chrome://extensions
-```
+   | Your system | Download |
+   |---|---|
+   | macOS, Apple Silicon (M1 and later) | `drift-host-<version>-macos-arm64.pkg` |
+   | Windows | `drift-host-<version>-windows-x64-setup.exe` |
+   | Linux (Debian, Ubuntu, …) | `drift-host_<version>_amd64.deb` |
+   | Linux (Fedora, openSUSE, …) | `drift-host-<version>-1.x86_64.rpm` |
 
-## Using it
+   The drift popup also offers the right download the first time, if drift-host is missing. The installers aren't
+   signed yet, so your system will ask you to confirm once: [what to click](docs/install.md).
+
+## Use it
 
 1. Play a video in a tab and click the drift icon.
-2. Pick your TV under **Your screens**. The first time, click **Pair…** and type the PIN the TV shows.
-3. Pick the video under **On this page** — its badge says how it will go: *Full quality · TV streams it* or
-   *Mirrored from this tab* — and click **Send to TV**.
-4. Drive it from the popup or the remote on the page. **Bring back** stops it on the TV and continues on the page
-   where the TV was.
+2. Pick your TV under **Your screens**. The first time, click **Pair…** and type the PIN your TV shows.
+3. Pick the video under **On this page**. Its badge tells you how it will go (*Full quality · TV streams it* or
+   *Mirrored from this tab*). Then click **Send to TV**.
+4. Use the popup or the remote on the page. **Bring back** stops it on the TV and continues on the page.
 
-The theme button in the popup's header picks Midnight Glass, Daylight or Neon Cinema; by default drift follows the
-system's light or dark setting.
+After one session ends, a TV can take up to 20 seconds before it accepts the next; drift waits and retries by itself.
 
-After a session ends, the TV needs up to ~20 seconds before it accepts the next one; drift waits and retries.
+## What works
 
-## Limitations
+| | |
+|---|---|
+| **TVs** | AirPlay 2 TVs that pair with a PIN. Tested on a Samsung (UCU7000 / UE55CU7100). |
+| **Macs** | Apple Silicon. Intel Macs aren't supported by the installer (a library drift needs no longer supports them); developers can run drift-host from source. |
+| **Not supported** | Apple TV, Macs and other receivers that require Apple's FairPlay (shown as "can't mirror"). |
+| **Never sent** | Videos protected by DRM (Netflix, Disney+ and similar). |
+| **Mirrored, not streamed** | Players without a plain video address (YouTube and most streaming sites), and videos that need your login. Some MP4 files a TV refuses; drift notices within seconds and mirrors them instead. |
+| **One at a time** | Sending another video replaces the current one. |
 
-- **DRM-protected video** (Netflix, Disney+, …) is never sent.
-- **Play on TV** needs an address the TV can fetch on its own: not blob/MSE players (YouTube and most streaming
-  sites), not videos that need your login cookies. Those are mirrored. Some MP4 files the TV refuses (e.g. its error
-  -12927); drift notices within seconds and mirrors instead.
-- When a page doesn't allow capturing the video directly (video from another site without CORS), drift captures the
-  tab cropped to the video: anything drawn over the video — the player's controls until they fade, captions — shows
-  on the TV too, and the TV holds the picture while the video is scrolled partly out of view.
-- One session at a time: sending another video replaces the current one.
+When a page doesn't allow capturing its video directly, drift captures the tab, cropped to the video: anything drawn
+over the video (the player's controls until they fade, captions) shows on the TV too.
 
-## How it fits together
+## Private by design
 
-See [`docs/architecture.md`](docs/architecture.md) (diagram and flow) and [`docs/protocol.md`](docs/protocol.md)
-(extension ⇄ host messages). The designs and the live findings they rest on are in
-[`docs/plans/2026-11-12-airplay-mirroring-design.md`](docs/plans/2026-11-12-airplay-mirroring-design.md) (mirroring)
-and [`docs/plans/2026-11-14-play-on-tv-design.md`](docs/plans/2026-11-14-play-on-tv-design.md) (Play on TV, popup,
-page remote). The playback-queue recipe follows [airkast](https://github.com/aivanyuk/airkast) (Apache-2.0).
+drift has no accounts, no servers and no analytics. It talks only to devices on your local network, and only when you
+press Send to TV. [What drift does with data](docs/privacy.md).
 
-## Development
+## More
 
-```bash
-scripts/test.sh                 # extension (Vitest) + host (pytest)
-scripts/lint.sh                 # Prettier, ESLint, tsc; ruff, mypy; shellcheck
-cd host && uv run drift-host scan                                # receivers on the network
-cd host && uv run drift-host mirror-file --device <id> clip.mp4  # mirror a pre-encoded clip (--audio sound.wav)
-cd host && uv run drift-host stream-url --device <id> <url>      # the TV plays a URL itself (--controls, --seconds)
-```
+- [Install guide](docs/install.md): every system, the unsigned-installer prompts, troubleshooting, uninstalling.
+- [How it works](docs/architecture.md) and [the messages between extension and host](docs/protocol.md).
+- [Contributing](CONTRIBUTING.md): building from source, tests, conventions.
+- [Changelog](CHANGELOG.md).
 
-Host logs: `~/Library/Logs/drift/host.log` (macOS), `~/.local/state/drift/log/host.log` (Linux),
-`%LOCALAPPDATA%\drift\Logs\host.log` (Windows).
+The AirPlay playback recipe follows [airkast](https://github.com/aivanyuk/airkast) (Apache-2.0). AirPlay is a trademark
+of Apple Inc.; drift is not affiliated with or endorsed by Apple.
 
 ## License
 
