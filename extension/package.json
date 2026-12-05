@@ -1,6 +1,6 @@
 {
   "name": "drift-extension",
-  "version": "1.0.0-rc.2",
+  "version": "1.0.0",
   "private": true,
   "description": "Chromium extension: stream the page's video to an AirPlay receiver through drift-host.",
   "license": "MIT",
