@@ -5,6 +5,12 @@ All notable changes to drift. The extension and the host share one version
 
 ## [Unreleased]
 
+## [1.0.0-rc.2] — 2026-12-05
+
+### Fixed
+- The installers registered drift-host for a test extension id instead of the Chrome Web Store extension, so the
+  extension reported drift-host as missing.
+
 ## [1.0.0-rc.1] — 2026-12-04
 
 The first public release candidate.
@@ -41,5 +47,6 @@ The first public release candidate.
 - macOS installers are for Apple Silicon only: `cryptography` no longer publishes packages for Intel Macs.
 - The installers aren't signed yet; [docs/install.md](docs/install.md) shows what to click.
 
-[Unreleased]: https://github.com/Alex-Fix/drift/compare/v1.0.0-rc.1...HEAD
+[Unreleased]: https://github.com/Alex-Fix/drift/compare/v1.0.0-rc.2...HEAD
+[1.0.0-rc.2]: https://github.com/Alex-Fix/drift/compare/v1.0.0-rc.1...v1.0.0-rc.2
 [1.0.0-rc.1]: https://github.com/Alex-Fix/drift/releases/tag/v1.0.0-rc.1
