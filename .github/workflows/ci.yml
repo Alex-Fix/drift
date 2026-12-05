@@ -102,9 +102,11 @@ jobs:
     timeout-minutes: 30
     env:
       UV_PYTHON: "3.13" # what release builds bundle
-      # A test id, except for releases: they must use the Chrome Web Store id (install.py STORE_EXTENSION_ID), and
-      # build-installer.sh fails while there is none.
-      DRIFT_EXTENSION_ID: ${{ inputs.release && '' || 'abcdefghijklmnopabcdefghijklmnop' }}
+      # A test id, except for releases: they build for the Chrome Web Store id (install.py STORE_EXTENSION_ID), and
+      # build-installer.sh fails while there is none. (Not `release && '' || id`: '' is falsy, so that picks the test
+      # id for releases too, which v1.0.0-rc.1 shipped with.)
+      DRIFT_EXTENSION_ID: ${{ !inputs.release && 'abcdefghijklmnopabcdefghijklmnop' || '' }}
+      RELEASE: ${{ inputs.release }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -132,7 +134,13 @@ jobs:
         shell: bash
         run: |
           scripts/build-installer.sh
-          id="${DRIFT_EXTENSION_ID:-$(cd host && uv run python -c 'from drift_host.install import STORE_EXTENSION_ID as i; print(i)')}"
+          # What the installer must register, worked out apart from DRIFT_EXTENSION_ID: verify_install.py checks the
+          # installed manifests against it.
+          if [[ "$RELEASE" == "true" ]]; then
+            id="$(cd host && uv run python -c 'from drift_host.install import STORE_EXTENSION_ID as i; print(i)')"
+          else
+            id="abcdefghijklmnopabcdefghijklmnop"
+          fi
           echo "DRIFT_INSTALLED_ID=$id" >> "$GITHUB_ENV"
 
       - name: Install (macOS)
