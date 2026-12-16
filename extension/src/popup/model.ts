@@ -1,7 +1,9 @@
 // The popup's decisions, kept free of the DOM and Chrome APIs so they're unit-tested.
 import { chooseMode } from "../background/cast";
+import { clock } from "../clock";
 
 export { seekTarget, toggleAction } from "../background/cast";
+export { clock };
 import type { Candidate } from "../content/candidates";
 import type { CastInfo, CaptureStats, MirrorInfo, StreamInfo } from "../messages";
 import type { DeviceInfo } from "../protocol";
@@ -49,6 +51,11 @@ export function receiverLabel(device: DeviceInfo): string {
 export function pickReceiver(devices: readonly DeviceInfo[], remembered: string | undefined): string | undefined {
   const usable = devices.filter((d) => d.mirror !== false);
   return (usable.find((d) => d.id === remembered) ?? usable[0])?.id;
+}
+
+/** The receiver the popup selects after a scan: pickReceiver's choice, else the first one (it may still stream). */
+export function initialReceiver(devices: readonly DeviceInfo[], remembered: unknown): string | undefined {
+  return pickReceiver(devices, typeof remembered === "string" ? remembered : undefined) ?? devices[0]?.id;
 }
 
 const EXPLANATIONS: Record<string, string> = {
@@ -117,14 +124,6 @@ export function streamSummary(info: StreamInfo, receiver: string): { title: stri
     title: STREAM_TITLES[info.state](receiver),
     detail: [...time, ...buffered, "played by the TV itself"].join(" · "),
   };
-}
-
-/** 75 → "1:15", 3723 → "1:02:03". */
-export function clock(seconds: number): string {
-  const whole = Math.max(0, Math.floor(seconds));
-  const [h, m, s] = [Math.floor(whole / 3600), Math.floor((whole % 3600) / 60), whole % 60];
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return h > 0 ? `${String(h)}:${pad(m)}:${pad(s)}` : `${String(m)}:${pad(s)}`;
 }
 
 export function mirrorSummary(info: MirrorInfo, receiver: string): { title: string; detail: string } {

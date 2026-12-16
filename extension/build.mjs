@@ -60,7 +60,12 @@ for (const size of [16, 32, 48, 128])
 // Injected with executeScript({ files }), which runs classic scripts: bundled as an IIFE, not a module.
 const content = {
   ...options,
-  entryPoints: { capture: "src/content/capture.ts", overlay: "src/content/overlay.ts" },
+  // theme-boot is the popup's one classic script: it must run before the first paint, which a module can't.
+  entryPoints: {
+    capture: "src/content/capture.ts",
+    overlay: "src/content/overlay.ts",
+    "theme-boot": "src/popup/theme-boot.ts",
+  },
   format: "iife",
 };
 
