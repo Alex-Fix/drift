@@ -40,7 +40,11 @@ export function fit(source: Source, rung: Rung): { width: number; height: number
   return { width: even(source.width), height: even(source.height) };
 }
 
-export function encoderConfig(source: Source, rung: Rung): VideoEncoderConfig {
+export function encoderConfig(
+  source: Source,
+  rung: Rung,
+  acceleration: HardwareAcceleration = rung.codec === "hevc" ? "prefer-hardware" : "no-preference",
+): VideoEncoderConfig {
   const { width, height } = fit(source, rung);
   const fps = Math.min(source.fps ?? 30, rung.fps);
   const share = ((width * height) / (rung.maxWidth * rung.maxHeight)) * (fps / rung.fps);
@@ -52,7 +56,7 @@ export function encoderConfig(source: Source, rung: Rung): VideoEncoderConfig {
     bitrate: Math.max(MIN_BITRATE, Math.round(rung.bitrate * share)),
     latencyMode: "realtime",
     // Chrome has no software HEVC encoder; H.264 may fall back to software.
-    hardwareAcceleration: rung.codec === "hevc" ? "prefer-hardware" : "no-preference",
+    hardwareAcceleration: acceleration,
     // Length-prefixed NAL units plus an avcC / hvcC description: what the host expects.
     ...(rung.codec === "h264" ? { avc: { format: "avc" } } : { hevc: { format: "hevc" } }),
   };
@@ -88,6 +92,11 @@ export async function chooseVideoConfig(
   ladder: readonly Rung[] = LADDER,
 ): Promise<Choice | undefined> {
   for (const rung of ladder) {
+    // H.264 on the GPU when the machine has an encoder for it: software encoding costs the CPU the page needs.
+    if (rung.codec === "h264") {
+      const hardware = encoderConfig(source, rung, "prefer-hardware");
+      if (await isSupported(hardware)) return { rung, config: hardware };
+    }
     const config = encoderConfig(source, rung);
     if (await isSupported(config)) return { rung, config };
   }

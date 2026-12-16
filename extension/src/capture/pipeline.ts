@@ -5,7 +5,8 @@ import type { CaptureStats, StatsMessage } from "../messages";
 import type { Notification, VideoConfigMessage } from "../protocol";
 import { MediaClock } from "./clock";
 import type { Box } from "./crop";
-import { describe, encoderConfig, stepDown, type Choice } from "./ladder";
+import { describe, encoderConfig, encoderSupports, stepDown, type Choice, type Rung } from "./ladder";
+import type { Size } from "./sizing";
 import { StepDownMonitor } from "./stepdown";
 import { FrameSizer } from "./sizing";
 import { base64, toS16Stereo } from "./pcm";
@@ -77,8 +78,10 @@ export class Pipeline {
 
   /** Lower the quality at the next frame (e.g. the host is dropping frames: the receiver can't keep up). */
   stepDown(): void {
+    const now = performance.now();
+    if (this.monitor.settling(now)) return; // the last step-down hasn't had time to show its effect
     this.stepDownWanted = true;
-    this.monitor.stepped(performance.now());
+    this.monitor.stepped(now);
   }
 
   stop(): void {
@@ -128,7 +131,13 @@ export class Pipeline {
       }
       const fps = choice.config.framerate ?? undefined;
       if (decision !== "encode") {
-        choice = { rung: choice.rung, config: encoderConfig({ ...decision.reconfigure, fps }, choice.rung) };
+        const resized = await resizedChoice(decision.reconfigure, fps, choice.rung, choice.config.hardwareAcceleration);
+        if (resized === undefined) {
+          frame.close();
+          throw new Error("no encoder configuration supports the new frame size");
+        }
+        if (resized.rung !== choice.rung) this.stats.stepDowns++;
+        choice = resized;
         encoder.configure(choice.config);
         lastKeyframe = -Infinity; // a new configuration starts with a keyframe
         this.stats.quality = describe(choice);
@@ -276,6 +285,22 @@ export class Pipeline {
   }
 }
 
+/**
+ * The choice for a new stable frame size: the current rung when the encoder supports the resized configuration,
+ * else the next rung down that does; undefined when none does.
+ */
+export async function resizedChoice(
+  size: Size,
+  fps: number | undefined,
+  rung: Rung,
+  acceleration: HardwareAcceleration | undefined,
+  isSupported: (config: VideoEncoderConfig) => Promise<boolean> = encoderSupports,
+): Promise<Choice | undefined> {
+  const config = encoderConfig({ ...size, fps }, rung, acceleration);
+  if (await isSupported(config)) return { rung, config };
+  return stepDown({ ...size, fps }, rung, isSupported);
+}
+
 function bytesOf(source: AllowSharedBufferSource): Uint8Array {
   return ArrayBuffer.isView(source)
     ? new Uint8Array(source.buffer, source.byteOffset, source.byteLength).slice()
@@ -301,7 +326,11 @@ async function scaled(frame: VideoFrame, size: { width: number; height: number }
       resizeHeight: size.height,
       resizeQuality: "medium",
     });
-    return new VideoFrame(bitmap, { timestamp });
+    try {
+      return new VideoFrame(bitmap, { timestamp });
+    } finally {
+      bitmap.close(); // the frame holds its own copy; an unclosed bitmap keeps its pixels until garbage collection
+    }
   } finally {
     frame.close();
   }

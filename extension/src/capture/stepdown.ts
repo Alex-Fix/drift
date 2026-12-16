@@ -1,6 +1,7 @@
-// Mid-stream step-down (design: "Quality ladder"): when too many frames are lost, move to the next rung. Frames are
-// lost either here (the encoder queue is full) or downstream (the host drops them when the receiver or network falls
-// behind; the background relays that). A cooldown gives the new rung time to settle before judging it.
+// Mid-stream step-down (design: "Quality ladder"): when too many frames are lost, move to the next rung. This
+// monitor judges the frames lost here (the encoder queue is full). Frames the host drops downstream arrive as a
+// step-down request from the background and skip the threshold, but not the cooldown: after any step-down the new
+// rung gets time to settle before another is taken.
 
 export class StepDownMonitor {
   private events: { at: number; dropped: boolean }[] = [];
@@ -26,6 +27,11 @@ export class StepDownMonitor {
     if (dropped / this.events.length < this.threshold) return false;
     this.stepped(now);
     return true;
+  }
+
+  /** True while the cooldown after the last step-down is still running. */
+  settling(now: number): boolean {
+    return now < this.quietUntil;
   }
 
   /** A step-down happened (here or on request): reset and wait before judging again. */
