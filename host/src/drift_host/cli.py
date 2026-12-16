@@ -136,7 +136,7 @@ def main(argv: list[str] | None = None) -> int:
                     install.install(p)
                     print(f"installed {install.HOST_NAME}: {p.manifest}")
                 else:
-                    install.uninstall(p)
+                    install.uninstall(p, keep_launcher=parsed.browser != "all")
                     print(f"removed {p.manifest}")
             return 0
     return 2

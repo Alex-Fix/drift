@@ -6,7 +6,8 @@ receivers (via [pyatv](https://pyatv.dev)) and streams to them. Protocol: [`../d
 ```bash
 uv sync
 uv run drift-host scan                                    # list receivers
-uv run drift-host install --extension-id <id> [--browser chrome|chromium|edge|brave|vivaldi]
+uv run drift-host install [--extension-id <id>] [--browser all|chrome|chromium|edge|brave|vivaldi]
+#   --extension-id defaults to the Chrome Web Store id; --browser defaults to all
 uv run pytest && uv run ruff check && uv run mypy
 ```
 

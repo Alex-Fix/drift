@@ -28,7 +28,7 @@ interface Pending {
 
 /**
  * The native port to drift-host, opened lazily and reopened after the host exits. Requests are matched to responses
- * by `id`; events (`status`, `mirror_status`) go to `onEvent`; notifications (media) go out without an `id`.
+ * by `id`; events (`stream_status`, `mirror_status`) go to `onEvent`; notifications (media) go out without an `id`.
  */
 export class NativeClient {
   private port: PortLike | undefined;

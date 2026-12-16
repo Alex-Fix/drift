@@ -1,6 +1,12 @@
 # Play on TV, a remote on the page, and a new popup — design
 Status: approved · Date: 2026-11-14
 
+## Status on 2026-12-16: what was built differently
+
+The design below is kept as written. This list records where today's code differs from it.
+
+- Overlay injection and session managers (Design, "Extension", the Overlay bullet, and "Host: sessions"): the design says `content/overlay.ts` is injected with the capture script, and that `mirroring.py` becomes one session manager for both modes. The code injects the remote on its own. `showOverlay()` in `extension/src/background/index.ts` runs `executeScript` with `overlay.js`, separate from the `capture.js` injection, and it also does this for streaming, where no capture script runs. On the host, `Host` in `host/src/drift_host/app.py` holds two managers: `Mirroring` in `mirroring.py` and `Streaming` in `streaming.py`. The implementation log in this doc records the change in its steps 4 and 7.
+
 ## Problem
 
 drift v1 mirrors: the browser plays the video, encodes it and streams it to the TV. That works for any non-DRM video,

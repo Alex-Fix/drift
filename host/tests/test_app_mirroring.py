@@ -278,3 +278,39 @@ async def test_stats_are_logged_periodically(monkeypatch: pytest.MonkeyPatch, ca
         line = next(r.message for r in caplog.records if "fps" in r.message)
         assert "h264 1920x1080" in line and "dropped" in line
         await h.host.close()
+
+
+async def test_audio_for_a_session_without_audio_is_dropped(caplog: pytest.LogCaptureFixture) -> None:
+    async with FakeTV(answer_teardown=True) as tv:
+        h = Harness(tv)
+        session = await h.start()
+        pcm = base64.b64encode(bytes(352 * 4)).decode()
+        for n in range(3):
+            h.send({"type": "audio", "session": session, "ts": n, "data": pcm})
+        h.send(video(session, 10, True, b"\x00\x00\x00\x02\x65\x01", CONFIG))
+        h.send(video(session, 20, False, b"\x00\x00\x00\x02\x41\x01"))
+        await eventually(lambda: sum(1 for k, _ in _packets(tv) if k == packets.TYPE_VIDEO) == 2)
+        assert sum("without audio" in r.getMessage() for r in caplog.records) <= 1
+        assert h.of_type("mirror_status")[-1]["state"] == "mirroring"
+        await h.host.close()
+
+
+async def test_two_overlapping_starts_leave_only_one_running_session() -> None:
+    async with FakeTV(answer_teardown=True) as tv:
+        h = Harness(tv)
+        request = {"v": 1, "type": "mirror_start", "device": "AA:BB"}
+        await asyncio.gather(
+            h.host.handle(json.dumps({**request, "id": "a"}).encode()),
+            h.host.handle(json.dumps({**request, "id": "b"}).encode()),
+        )
+        started = {m["session"] for m in h.of_type("mirror_started")}
+        assert len(started) == 2
+        states: dict[object, str] = {}
+        for m in h.of_type("mirror_status"):
+            states[m["session"]] = str(m["state"])
+        assert sorted(states.values()) == ["mirroring", "stopped"]
+        await h.host.close()
+        last: dict[object, object] = {}
+        for m in h.of_type("mirror_status"):
+            last[m["session"]] = m["state"]
+        assert set(last.values()) == {"stopped"}

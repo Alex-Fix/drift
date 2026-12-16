@@ -42,3 +42,24 @@ def test_video_chunk_size_limit_is_two_mebibytes_decoded() -> None:
     parse(video(2 * 1024 * 1024))
     with pytest.raises(ProtocolError):
         parse(video(2 * 1024 * 1024 + 3))
+
+
+@pytest.mark.parametrize("value", [float("inf"), float("-inf"), float("nan")])
+def test_non_finite_numbers_are_rejected(value: float) -> None:
+    message = {"v": 1, "type": "stream_status", "session": "0123456789abcdef0123456789abcdef", "state": "playing"}
+    with pytest.raises(ProtocolError) as e:
+        parse({**message, "position": value})
+    assert e.value.code == "invalid_message"
+
+
+def test_string_length_counts_utf16_code_units() -> None:
+    def named(name: str) -> dict[str, object]:
+        return {"v": 1, "type": "devices", "id": "1", "devices": [{"id": "a", "name": name}]}
+
+    parse(named("\U0001f4fa" * 128))  # 256 UTF-16 units
+    with pytest.raises(ProtocolError):
+        parse(named("\U0001f4fa" * 129))
+    with pytest.raises(ProtocolError):
+        parse(named("a" * 255 + "\U0001f4fa"))
+    parse(named("a" * 254 + "\U0001f4fa"))
+    parse(named("\U0001f4fa" * 127 + "ab"))

@@ -21,7 +21,7 @@ Requirements: Node 24+, [uv](https://docs.astral.sh/uv/) (it fetches Python), an
 ```bash
 cd extension && npm ci && npm run build   # then chrome://extensions → Developer mode → Load unpacked → extension/dist
 cd host && uv sync
-scripts/install-host.sh --extension-id <id>  # the id on the drift card in chrome://extensions
+scripts/install-host.sh  # --extension-id <id> is optional: it defaults to the Chrome Web Store id
 ```
 
 `install-host.sh` registers drift-host from this checkout with every Chromium browser that has a profile on your
@@ -35,8 +35,9 @@ scripts/test.sh   # Vitest + pytest
 scripts/lint.sh   # Prettier, ESLint, tsc; ruff, mypy (strict); shellcheck
 ```
 
-CI runs both on Linux, macOS and Windows, builds and smoke-tests the packaged drift-host, and installs, verifies and
-uninstalls the installer for each system.
+CI runs the host's format, lint, type-check and tests on Linux, macOS and Windows; the extension checks and shellcheck
+run on Linux only. CI also builds and smoke-tests the packaged drift-host, and installs, verifies and uninstalls the
+.pkg, .exe and .deb on their systems; the .rpm is built but not installed in CI.
 
 Trying things without the browser:
 
@@ -49,8 +50,8 @@ uv run drift-host mirror-file --device <id> clip.mp4           # mirror a pre-en
 uv run drift-host check                                        # every module loads (what packaged builds run)
 ```
 
-Packaging, on your own system: `scripts/build-host.sh`, then
-`DRIFT_EXTENSION_ID=<id> scripts/build-installer.sh` (output in `artifacts/`).
+Packaging, on your own system: `scripts/build-host.sh`, then `scripts/build-installer.sh` (output in `artifacts/`).
+The installer registers the Chrome Web Store id unless you set `DRIFT_EXTENSION_ID=<id>`.
 
 ## Conventions
 

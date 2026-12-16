@@ -10,12 +10,15 @@ Install both, then open the drift popup. If drift-host is missing, the popup say
 
 ## 1. The extension
 
-From the Chrome Web Store (the listing is on its way). Until then, each
-[release](https://github.com/Alex-Fix/drift/releases) has the extension as `drift-extension-<version>.zip`:
+From the Chrome Web Store (the listing is on its way). Until then, build the extension from source (see
+[CONTRIBUTING.md](../CONTRIBUTING.md)): in `extension/`, run `npm ci`, then `npm run build`. That writes an unpacked
+extension to `extension/dist` with drift's store key, so it has the id drift-host is registered for.
 
-1. Unzip it into a folder you'll keep.
-2. Open `chrome://extensions` (or `edge://extensions`, `brave://extensions`), and turn on **Developer mode**.
-3. Click **Load unpacked** and choose that folder.
+1. Open `chrome://extensions` (or `edge://extensions`, `brave://extensions`), and turn on **Developer mode**.
+2. Click **Load unpacked** and choose `extension/dist`.
+
+Don't load the `drift-extension-<version>.zip` from a [release](https://github.com/Alex-Fix/drift/releases) this way.
+It has no key, so Chrome gives it a different id that drift-host doesn't accept, and the popup can't reach drift-host.
 
 ## 2. drift-host
 
@@ -113,6 +116,6 @@ Uninstalling drift-host keeps the keys from pairing your TVs, in case you reinst
 ## For developers
 
 - From source: see [CONTRIBUTING.md](../CONTRIBUTING.md).
-- From PyPI, once drift-host is published there: `uv tool install drift-host`, then
-  `drift-host install --extension-id <id>` registers it for your user. (System-wide registration is for the
-  installers' packaged drift-host.)
+- From PyPI, once drift-host is published there: `uv tool install drift-host`, then `drift-host install` registers it
+  for your user, for the Chrome Web Store extension and every browser it finds. Add `--extension-id <id>` only for an
+  unpacked build with another id. (System-wide registration is for the installers' packaged drift-host.)

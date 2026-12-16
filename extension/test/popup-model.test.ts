@@ -6,6 +6,7 @@ import {
   castSummary,
   clock,
   explain,
+  initialReceiver,
   mirrorSummary,
   pickReceiver,
   receiverLabel,
@@ -52,6 +53,25 @@ describe("receivers", () => {
     expect(pickReceiver([mac, tv], "MAC")).toBe("TV");
     expect(pickReceiver([mac, tv], undefined)).toBe("TV");
     expect(pickReceiver([mac], undefined)).toBeUndefined();
+  });
+});
+
+describe("initialReceiver", () => {
+  it("skips a remembered receiver that cannot mirror and takes the first that can", () => {
+    expect(initialReceiver([mac, tv], "MAC")).toBe("TV");
+  });
+
+  it("keeps a remembered receiver that can mirror", () => {
+    expect(initialReceiver([tv, newTv], "NEW")).toBe("NEW");
+  });
+
+  it("ignores a remembered value that is not a receiver id", () => {
+    expect(initialReceiver([mac, tv], 42)).toBe("TV");
+  });
+
+  it("falls back to the first receiver when none can mirror, so a stream can still be sent", () => {
+    expect(initialReceiver([mac], "GONE")).toBe("MAC");
+    expect(initialReceiver([], undefined)).toBeUndefined();
   });
 });
 

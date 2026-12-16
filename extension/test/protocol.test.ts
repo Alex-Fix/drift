@@ -57,3 +57,20 @@ describe("media limits", () => {
     expect(() => parse(video(2 * 1024 * 1024 + 3))).toThrow(ProtocolError);
   });
 });
+
+describe("limits shared with the host", () => {
+  const device = (name: string) => ({ v: 1, type: "devices", id: "1", devices: [{ id: "a", name }] });
+
+  it("counts string length in UTF-16 units", () => {
+    expect(() => parse(device("\u{1F4FA}".repeat(128)))).not.toThrow();
+    expect(() => parse(device("\u{1F4FA}".repeat(129)))).toThrow(ProtocolError);
+    expect(() => parse(device("a".repeat(254) + "\u{1F4FA}"))).not.toThrow();
+    expect(() => parse(device("a".repeat(255) + "\u{1F4FA}"))).toThrow(ProtocolError);
+  });
+
+  it("rejects non-finite numbers", () => {
+    const status = { v: 1, type: "stream_status", session: "0123456789abcdef0123456789abcdef", state: "playing" };
+    for (const position of [Infinity, -Infinity, NaN])
+      expect(() => parse({ ...status, position })).toThrow(ProtocolError);
+  });
+});

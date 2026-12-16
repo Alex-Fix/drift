@@ -2,6 +2,8 @@
 // Decisions live in model.ts; this file only wires the DOM and Chrome. Page-derived text is set with textContent, and
 // page-derived URLs only ever become an <img src> (http(s) posters).
 import { findCandidates, type Candidate } from "../content/candidates";
+import { bindScrub, el, icon, showProgress } from "../dom";
+import { THEME_TOKENS } from "../theme";
 import type { CastInfo, PopupCall } from "../messages";
 import type { DeviceInfo, HostEvent, Request, Response } from "../protocol";
 import {
@@ -15,9 +17,9 @@ import {
   explain,
   hostCard,
   hostProblem,
+  initialReceiver,
   modeBadge,
   parseTheme,
-  pickReceiver,
   pickVideo,
   platformOf,
   progress,
@@ -148,34 +150,6 @@ function store(key: string, value: unknown): void {
 
 // ---- small DOM helpers -------------------------------------------------------------------------------------------
 
-const SVG = "http://www.w3.org/2000/svg";
-const ICONS = {
-  tv: ["M4 4h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z", "M8 21h8"],
-  laptop: ["M5 5h14a1.5 1.5 0 0 1 1.5 1.5V16h-17V6.5A1.5 1.5 0 0 1 5 5z", "M1 19h22"],
-  check: ["M5 12l5 5 9-10"],
-} as const;
-
-function icon(name: keyof typeof ICONS, size: number): SVGSVGElement {
-  const svg = document.createElementNS(SVG, "svg");
-  svg.setAttribute("viewBox", "0 0 24 24");
-  svg.setAttribute("width", String(size));
-  svg.setAttribute("height", String(size));
-  svg.setAttribute("aria-hidden", "true");
-  for (const d of ICONS[name]) {
-    const path = document.createElementNS(SVG, "path");
-    path.setAttribute("d", d);
-    svg.append(path);
-  }
-  return svg;
-}
-
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text?: string): HTMLElementTagNameMap[K] {
-  const element = document.createElement(tag);
-  element.className = className;
-  if (text !== undefined) element.textContent = text;
-  return element;
-}
-
 /** A selectable card in a radio group. */
 function card(checked: boolean, onSelect: () => void): HTMLButtonElement {
   const button = el("button", "card");
@@ -193,15 +167,19 @@ function empty(text: string): HTMLDivElement {
 // ---- themes ------------------------------------------------------------------------------------------------------
 
 const SWATCHES: Record<ThemeChoice, string> = {
-  auto: "linear-gradient(135deg, #151927 50%, #ffffff 50%)",
-  midnight: "#7aa2ff",
-  daylight: "#2f6bff",
-  neon: "#ff4fd8",
+  auto: `linear-gradient(135deg, ${THEME_TOKENS.midnight.bg} 50%, ${THEME_TOKENS.daylight.bg} 50%)`,
+  midnight: THEME_TOKENS.midnight.accent,
+  daylight: THEME_TOKENS.daylight.accent,
+  neon: THEME_TOKENS.neon.accent,
 };
 
+let chosen: ThemeChoice = "auto";
+const systemLight = matchMedia("(prefers-color-scheme: light)");
+
 function applyTheme(choice: ThemeChoice): void {
-  if (choice === "auto") delete document.documentElement.dataset.theme;
-  else document.documentElement.dataset.theme = choice;
+  chosen = choice;
+  // "auto" is the system's theme, spelled out: popup.css states each theme's values once.
+  document.documentElement.dataset.theme = choice === "auto" ? (systemLight.matches ? "daylight" : "midnight") : choice;
   ui.themes.replaceChildren(
     ...THEMES.map((theme) => {
       const button = el("button", "");
@@ -219,6 +197,10 @@ function applyTheme(choice: ThemeChoice): void {
     }),
   );
 }
+
+systemLight.addEventListener("change", () => {
+  if (chosen === "auto") applyTheme("auto");
+});
 
 ui.theme.addEventListener("click", () => {
   ui.themes.hidden = !ui.themes.hidden;
@@ -267,9 +249,7 @@ async function scan(): Promise<void> {
   try {
     const response = await call({ type: "scan" });
     devices = response.type === "devices" ? response.devices : [];
-    const remembered = await stored(RECEIVER_KEY);
-    const known = devices.find((d) => d.id === remembered)?.id;
-    device = known ?? pickReceiver(devices, undefined) ?? devices[0]?.id;
+    device = initialReceiver(devices, await stored(RECEIVER_KEY));
     deviceNote = "No TVs found. Check that the TV is on and AirPlay is enabled.";
     say("");
   } catch (e) {
@@ -488,9 +468,7 @@ function renderNow(): void {
   const bar = live === undefined ? undefined : progress(live);
   ui.nowProgress.hidden = bar === undefined;
   if (bar !== undefined && live !== undefined && !scrubbing) {
-    showPlayed(bar.played);
-    ui.nowBuffered.style.left = `${String(bar.played * 100)}%`;
-    ui.nowBuffered.style.width = `${String(bar.buffered * 100)}%`;
+    showProgress(barParts, bar.played, bar.buffered);
     ui.nowSeek.value = String(Math.round(bar.played * 1000));
     ui.nowPosition.textContent = clock(live.position ?? 0);
     ui.nowDuration.textContent = clock(live.duration ?? 0);
@@ -509,42 +487,31 @@ function renderNow(): void {
   ui.stop.className = info.kind === "mirror" ? "danger" : "quiet"; // the only action while mirroring
 }
 
-function showPlayed(fraction: number): void {
-  ui.nowPlayed.style.width = `${String(fraction * 100)}%`;
-  ui.nowKnob.style.left = `${String(fraction * 100)}%`;
-}
+const barParts = { played: ui.nowPlayed, knob: ui.nowKnob, buffered: ui.nowBuffered };
 
-/** The moment the progress bar's thumb points at, in seconds (streams with a known length only). */
-function scrubbed(): number | undefined {
-  if (info?.kind !== "stream" || info.duration === undefined) return undefined;
-  return (Number(ui.nowSeek.value) / 1000) * info.duration;
-}
-
-ui.nowSeek.addEventListener("input", () => {
-  const position = scrubbed();
-  if (position === undefined || info?.kind !== "stream" || info.duration === undefined) return;
-  scrubbing = true;
-  ui.nowSeek.parentElement?.classList.add("dragging");
-  showPlayed(position / info.duration);
-  ui.nowPosition.textContent = clock(position);
-});
-
-ui.nowSeek.addEventListener("change", () => {
-  const position = scrubbed();
-  ui.nowSeek.parentElement?.classList.remove("dragging");
-  if (position === undefined) {
-    scrubbing = false;
-    return;
-  }
-  void activeTab()
-    .then(async (tabId) => {
-      if (tabId !== undefined) await background({ kind: "stream_control", tabId, action: "seek", position });
-    })
-    .catch(sayError)
-    .finally(() => {
+bindScrub(ui.nowSeek.parentElement ?? ui.nowSeek, ui.nowSeek, {
+  length: () => (info?.kind === "stream" ? info.duration : undefined),
+  trustedOnly: false, // the popup is the extension's own page
+  preview: (position, length) => {
+    scrubbing = true;
+    showProgress(barParts, position / length);
+    ui.nowPosition.textContent = clock(position);
+  },
+  commit: (position) => {
+    if (position === undefined) {
       scrubbing = false;
-      void refresh().catch(() => undefined);
-    });
+      return;
+    }
+    void activeTab()
+      .then(async (tabId) => {
+        if (tabId !== undefined) await background({ kind: "stream_control", tabId, action: "seek", position });
+      })
+      .catch(sayError)
+      .finally(() => {
+        scrubbing = false;
+        void refresh().catch(() => undefined);
+      });
+  },
 });
 
 function renderStats(): void {

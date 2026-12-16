@@ -144,3 +144,37 @@ def test_the_store_extension_id_is_well_formed() -> None:
 
     assert STORE_EXTENSION_ID is not None
     plan("chrome", STORE_EXTENSION_ID, system="linux", home=HOME, data_dir=DATA, python="python3")  # validates it
+
+
+@pytest.mark.parametrize(
+    ("system", "profile"), [("linux", ".config/BraveSoftware"), ("darwin", "Library/Application Support/BraveSoftware")]
+)
+def test_brave_is_registered_when_only_brave_has_a_profile(system: System, profile: str, tmp_path: Path) -> None:
+    (tmp_path / profile).mkdir(parents=True)
+    all_ = plans(BROWSERS, EXTENSION_ID, system=system, home=tmp_path, data_dir=DATA, python="python3")
+    present = [p for p in all_ if browser_present(p)]
+    assert [p.manifest.parent.parent.name for p in present] == [("google-chrome" if system == "linux" else "Chrome")]
+
+
+def test_chrome_alone_still_registers_when_brave_is_listed_first(tmp_path: Path) -> None:
+    (tmp_path / ".config/google-chrome").mkdir(parents=True)
+    all_ = plans(("brave", "chrome"), EXTENSION_ID, system="linux", home=tmp_path, data_dir=DATA, python="python3")
+    assert [browser_present(p) for p in all_] == [True]
+
+
+def test_uninstall_removes_the_launcher_install_wrote(tmp_path: Path) -> None:
+    p = plan("chrome", EXTENSION_ID, system="linux", home=tmp_path, data_dir=tmp_path / "data", python="python3")
+    receivers = tmp_path / "data" / "receivers.json"
+    install(p)
+    receivers.write_text("{}", encoding="utf-8")
+    uninstall(p)
+    assert p.launcher is not None and not p.launcher.exists()
+    assert receivers.exists()  # pairing credentials are kept on purpose
+
+
+def test_unregistering_one_browser_keeps_the_launcher_the_others_use(tmp_path: Path) -> None:
+    p = plan("chrome", EXTENSION_ID, system="linux", home=tmp_path, data_dir=tmp_path / "data", python="python3")
+    install(p)
+    uninstall(p, keep_launcher=True)
+    assert not p.manifest.exists()
+    assert p.launcher is not None and p.launcher.exists()

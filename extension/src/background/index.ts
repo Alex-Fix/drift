@@ -451,6 +451,7 @@ async function stopMirror(tabId: number, why: string): Promise<void> {
   const session = sessions.unbind(tabId);
   meters.delete(tabId);
   if (session === undefined) return;
+  hostDropped.delete(session);
   const info = infos.get(tabId);
   if (info?.kind === "mirror") info.stopped = why;
   await hideOverlay(tabId);

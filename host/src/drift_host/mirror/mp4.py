@@ -112,6 +112,8 @@ def _sample_description(f: BinaryIO, stbl: tuple[int, int]) -> VideoConfig:
     if record is None:
         raise ClipError(f"no {record_kind.decode()} record")
     data = _read(f, record[0], record[1] - record[0])
+    if len(data) < (5 if codec == "h264" else 22):
+        raise ClipError(f"truncated {record_kind.decode()} record")
     length_size = (data[4] & 3) + 1 if codec == "h264" else (data[21] & 3) + 1 if len(data) > 21 else 0
     if length_size != 4:
         raise ClipError("only 4-byte NAL length prefixes are supported")

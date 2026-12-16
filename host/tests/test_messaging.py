@@ -4,7 +4,7 @@ import struct
 import pytest
 
 from drift_host import messaging
-from drift_host.protocol import ProtocolError
+from drift_host.protocol import ProtocolError, parse
 
 
 def frame(payload: bytes) -> bytes:
@@ -42,3 +42,44 @@ def test_undecodable_payload_is_invalid(payload: bytes) -> None:
 def test_oversized_outgoing_message_is_refused() -> None:
     with pytest.raises(ProtocolError):
         messaging.encode({"v": 1, "type": "ok", "id": "x" * messaging.MAX_OUTGOING})
+
+
+def test_non_finite_number_is_refused_as_invalid_message() -> None:
+    session = "0123456789abcdef0123456789abcdef"
+    seek = f'{{"v":1,"type":"stream_control","id":"1","session":"{session}","action":"seek","position":1e999}}'.encode()
+    with pytest.raises(ProtocolError) as e:
+        parse(messaging.decode(seek))
+    assert e.value.code == "invalid_message"
+
+
+def test_deeply_nested_payload_is_invalid_not_a_crash() -> None:
+    with pytest.raises(ProtocolError) as e:
+        messaging.decode(b"[" * 100_000)
+    assert e.value.code == "invalid_message"
+
+
+@pytest.mark.parametrize("value", [float("inf"), float("-inf"), float("nan")])
+def test_non_finite_number_is_refused_on_the_way_out(value: float) -> None:
+    with pytest.raises(ProtocolError) as e:
+        messaging.encode({"v": 1, "type": "stream_status", "position": value})
+    assert e.value.code == "invalid_message"
+
+
+def test_a_reader_that_stops_reading_does_not_block_the_sender() -> None:
+    import threading
+
+    gate = threading.Event()
+
+    class Stalled(io.BytesIO):
+        def write(self, data: bytes) -> int:  # type: ignore[override]
+            gate.wait(5)
+            return super().write(data)
+
+    stream = Stalled()
+    writer = messaging.BackgroundWriter(stream)
+    for n in range(3):
+        writer.send({"v": 1, "type": "x", "n": n})  # returns at once although nothing can be written
+    assert stream.getvalue() == b""
+    gate.set()
+    writer.close()
+    assert stream.getvalue() == b"".join(messaging.encode({"v": 1, "type": "x", "n": n}) for n in range(3))

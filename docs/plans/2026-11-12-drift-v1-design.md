@@ -8,6 +8,15 @@ Status: **draft** (not approved) · Date: 2026-11-12
 Written while initialising the repository. The earlier discussions about drift weren't available here, so every
 decision below is a proposal: correct it, then run the `brainstorming` skill to turn this into an approved design.
 
+## Status on 2026-12-16: what was built differently
+
+The design below is kept as written. This list records where today's code differs from it.
+
+- Play, control, stop and status (Design (outline), and step 3 of Implementation steps): the design has the popup send `play`, `control` and `stop`, the host wrap pyatv `play_url`, and status events. The code has none of these. `MESSAGES` in `host/src/drift_host/protocol.py` defines `stream_start`, `stream_control`, `stream_stop` and `stream_status` instead. The URL is played by the receiver's AirPlay 2 playback queue through `PlaybackSession` in `host/src/drift_host/playback.py`, not through `play_url`. The play-on-tv design (2026-11-14) records the change.
+- Manifest detection through `webRequest` (Approaches, option 1; Design (outline); step 4): the design finds HLS and DASH manifests seen through `webRequest` and keeps a per-tab manifest map. The extension requests no `webRequest` permission: `permissions` in `extension/src/manifest.json` lists `activeTab`, `scripting`, `nativeMessaging`, `storage`, `tabCapture` and `offscreen`. Candidates come only from the video element: `findCandidates()` in `extension/src/content/candidates.ts` reads `currentSrc`, `src` and the `<source>` children. A page that feeds its video through MSE gets no URL and is mirrored instead.
+- Relay and transcoding (Approaches, options 2 and 3; Design (outline), `relay.py`; step 5): the design plans a `relay.py` aiohttp server in the host, ffmpeg remuxing and transcoding, and tab capture sent as `MediaRecorder` chunks. None of these exist. No module in `host/src/drift_host/` runs an HTTP server or calls ffmpeg, and the TV fetches the stream URL itself (`stream_start`). Both mirroring paths encode in the browser with WebCodecs: `Pipeline.runVideo()` in `extension/src/capture/pipeline.ts` creates the `VideoEncoder`.
+- Session state (Constraints check, MV3 row): the design says session state lives in the host. The background service worker also keeps per-tab session state in module-level Maps in `extension/src/background/index.ts`: `sessions`, `infos`, `frames`, `mediaPorts`, `overlays` and `streams`. Its comment above `streams` says the open native port keeps the worker alive while the host runs. The host tracks its one session in `Mirroring` (`host/src/drift_host/mirroring.py`), so state now lives on both sides.
+
 ## Problem
 
 Chromium browsers can cast to Chromecast but not to AirPlay receivers, and AirPlay senders only exist on Apple

@@ -1,4 +1,4 @@
-import { parse, type Message, type Notification } from "../protocol";
+import { parse, VERSION, type Message, type Notification } from "../protocol";
 
 /**
  * Which tab each mirroring session belongs to. Media from a content script is forwarded only if it's a valid
@@ -32,7 +32,7 @@ export class MirrorSessions {
     if (session === undefined) return undefined;
     let message: Message;
     try {
-      message = parse({ ...raw, v: 1 });
+      message = parse({ ...raw, v: VERSION });
     } catch {
       return undefined;
     }

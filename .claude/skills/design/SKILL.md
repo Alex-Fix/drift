@@ -31,8 +31,9 @@ pick in the popup header; the choice is `theme` in `chrome.storage.local`.
 | `--ok` (dot) | `#48d597` | `#1f9d63` | `#3cf2c8` |
 | Card / now-card radius | 14 / 16 px | 14 / 16 px | 18 / 22 px |
 
-- **Source of truth: `extension/src/popup/popup.css`.** `extension/src/content/overlay.ts` (`THEMES`) mirrors the
-  subset the page remote uses: change a token in both, in the same commit.
+- **Source of truth: `extension/src/popup/popup.css`.** `extension/src/theme.ts` (`THEME_TOKENS`) holds the subset
+  the page remote and the theme picker use: change a token in both, in the same commit (`extension/test/theme.test.ts`
+  fails when they differ).
 - A new colour is a token, defined for all three themes, never a literal in a rule.
 - The page remote can't read the popup's CSS (closed shadow root on someone else's page): it gets the tokens as
   custom properties on its panel.
@@ -64,7 +65,8 @@ pick in the popup header; the choice is `theme` in `chrome.storage.local`.
 - Over the video for streaming and page-path mirroring (the TV never sees the screen); a 56 px bar docked below
   (else above, else hidden) in tab-capture mirroring (the TV sees that part of the screen). Placement:
   `content/overlay-layout.ts`.
-- Small videos drop the tile and ±10 s (container queries); the remote never covers page content outside the video.
+- Small videos drop the tile and ±10 s (container queries). The "over" placement never covers page content outside the
+  video; the docked bar (tab-capture mirroring) sits 8 px below or above the video, so it can cover page content there.
 
 ## Icons
 

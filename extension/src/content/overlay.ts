@@ -9,59 +9,12 @@
 // trusted clicks count (a page can't script a click on a button it can't reach anyway).
 import type { OverlayAction, OverlayActionMessage, OverlayCommand, OverlayMode } from "../messages";
 import type { StreamState } from "../protocol";
+import { clock } from "../clock";
+import { bindScrub, el, icon, showProgress } from "../dom";
+import { THEME_TOKENS, TOKEN_VARS, type ThemeName } from "../theme";
 import { overlayBox } from "./overlay-layout";
 
 const SEEK_SECONDS = 10;
-
-// The popup's themes (popup/popup.css), the tokens the remote uses.
-const THEMES = {
-  midnight: {
-    bg: "#151927",
-    raised: "#1c2235",
-    text: "#e8ebf5",
-    muted: "#8a91a8",
-    accent: "#7aa2ff",
-    onAccent: "#0b0d14",
-    track: "#2b3352",
-    buffer: "#3a4466",
-    control: "#2f3756",
-    ok: "#48d597",
-    warn: "#ffcf6b",
-    radius: "14px",
-    titleFont: "Inter, system-ui, sans-serif", // not `inherit`: invalid inside the `font` shorthand
-  },
-  daylight: {
-    bg: "#ffffff",
-    raised: "#f5f7fb",
-    text: "#14161c",
-    muted: "#5d6577",
-    accent: "#2f6bff",
-    onAccent: "#ffffff",
-    track: "#e4e8f1",
-    buffer: "#cfd6e6",
-    control: "#d5dae6",
-    ok: "#1f9d63",
-    warn: "#b7791f",
-    radius: "14px",
-    titleFont: "Inter, system-ui, sans-serif", // not `inherit`: invalid inside the `font` shorthand
-  },
-  neon: {
-    bg: "#120f1c",
-    raised: "#1b1530",
-    text: "#e8ebf5",
-    muted: "#8a91a8",
-    accent: "#ff4fd8",
-    onAccent: "#07060b",
-    track: "#35295a",
-    buffer: "#4a3a7a",
-    control: "#35295a",
-    ok: "#3cf2c8",
-    warn: "#ffe14d",
-    radius: "22px",
-    titleFont: '"Space Grotesk", ui-rounded, system-ui, sans-serif',
-  },
-} as const;
-type Theme = keyof typeof THEMES;
 
 const CSS = `
 :host { all: initial; }
@@ -108,7 +61,7 @@ const CSS = `
 .track { position: relative; height: 4px; width: 100%; border-radius: 2px; background: var(--track); overflow: hidden; }
 .played, .buffered { position: absolute; top: 0; bottom: 0; }
 .played { left: 0; background: var(--accent); border-radius: 2px; }
-.buffered { background: var(--buffer); }
+.buffered { background: var(--track-buffer); }
 .times { display: flex; justify-content: space-between; width: 100%; font-size: 11px; color: var(--muted);
   font-variant-numeric: tabular-nums; }
 .remote:not([data-dock="over"]) .times { display: none; }
@@ -135,50 +88,6 @@ svg.solid { fill: currentColor; stroke: none; }
 }
 `;
 
-const SVG = "http://www.w3.org/2000/svg";
-const ICONS = {
-  tv: {
-    paths: [
-      "M4 4h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z",
-      "M8 21h8",
-      "M6 8c2-1.5 4 1.5 6 0s4 1.5 6 0",
-    ],
-    solid: false,
-  },
-  back: { paths: ["M11 7L6 12l5 5", "M18 7l-5 5 5 5"], solid: false },
-  forward: { paths: ["M13 7l5 5-5 5", "M6 7l5 5-5 5"], solid: false },
-  pause: { paths: ["M7 5h3v14H7z", "M14 5h3v14h-3z"], solid: true },
-  play: { paths: ["M8 5.5v13l11-6.5z"], solid: true },
-} as const;
-
-function icon(name: keyof typeof ICONS, size: number): SVGSVGElement {
-  const svg = document.createElementNS(SVG, "svg");
-  svg.setAttribute("viewBox", "0 0 24 24");
-  svg.setAttribute("width", String(size));
-  svg.setAttribute("height", String(size));
-  svg.setAttribute("aria-hidden", "true");
-  if (ICONS[name].solid) svg.setAttribute("class", "solid");
-  for (const d of ICONS[name].paths) {
-    const path = document.createElementNS(SVG, "path");
-    path.setAttribute("d", d);
-    svg.append(path);
-  }
-  return svg;
-}
-
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string): HTMLElementTagNameMap[K] {
-  const element = document.createElement(tag);
-  element.className = className;
-  return element;
-}
-
-function clock(seconds: number): string {
-  const whole = Math.max(0, Math.floor(seconds));
-  const [h, m, s] = [Math.floor(whole / 3600), Math.floor((whole % 3600) / 60), whole % 60];
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return h > 0 ? `${String(h)}:${pad(m)}:${pad(s)}` : `${String(m)}:${pad(s)}`;
-}
-
 const TITLES: Record<StreamState, string> = {
   loading: "Loading on",
   playing: "Playing on",
@@ -198,6 +107,7 @@ class Remote {
   private scrubbing = false; // the user is dragging the bar: updates don't move it meanwhile
   private length: number | undefined; // the video's length, as last reported
   private readonly buffered = el("div", "buffered");
+  private readonly bar = { played: this.played, knob: this.knob, buffered: this.buffered };
   private readonly position = el("span", "");
   private readonly duration = el("span", "");
   private readonly toggle = this.button("primary", "Pause", icon("pause", 18));
@@ -213,7 +123,7 @@ class Remote {
     const style = document.createElement("style");
     style.textContent = CSS;
     const tile = el("div", "tile");
-    tile.append(icon("tv", 26));
+    tile.append(icon("tvWaves", 26));
     const state = el("p", "state");
     state.append(el("span", "dot"), this.title);
     const track = el("div", "track");
@@ -313,40 +223,31 @@ class Remote {
     this.length = known ? duration : undefined;
     this.seek.disabled = !known;
     if (this.scrubbing) return;
-    this.showPlayed(played);
+    showProgress(this.bar, played, ahead);
     this.seek.value = String(Math.round(played * 1000));
-    this.buffered.style.left = `${String(played * 100)}%`;
-    this.buffered.style.width = `${String(ahead * 100)}%`;
     this.position.textContent = position === undefined ? "" : clock(position);
     this.duration.textContent = duration === undefined ? (position === undefined ? "" : "live") : clock(duration);
   }
 
-  private showPlayed(fraction: number): void {
-    this.played.style.width = `${String(fraction * 100)}%`;
-    this.knob.style.left = `${String(fraction * 100)}%`;
-  }
-
   /** Drag or click the bar (or use the arrow keys on it) to pick a moment; it's sent when let go. */
   private scrubber(scrub: HTMLElement): void {
-    const picked = () => (this.length === undefined ? undefined : (Number(this.seek.value) / 1000) * this.length);
-    this.seek.addEventListener("input", (event) => {
-      const position = picked();
-      if (!event.isTrusted || position === undefined || this.length === undefined) return;
-      this.scrubbing = true;
-      scrub.classList.add("dragging");
-      this.showPlayed(position / this.length);
-      this.position.textContent = clock(position);
-    });
-    this.seek.addEventListener("change", (event) => {
-      scrub.classList.remove("dragging");
-      this.scrubbing = false;
-      const position = picked();
-      if (!event.isTrusted || position === undefined) return;
-      if (this.mode === "stream") {
-        this.send({ kind: "drift-overlay-action", action: "seek", position });
-      } else {
-        this.video.currentTime = position; // mirroring: the TV shows what the page's video plays
-      }
+    bindScrub(scrub, this.seek, {
+      length: () => this.length,
+      trustedOnly: true,
+      preview: (position, length) => {
+        this.scrubbing = true;
+        showProgress(this.bar, position / length);
+        this.position.textContent = clock(position);
+      },
+      commit: (position) => {
+        this.scrubbing = false;
+        if (position === undefined) return;
+        if (this.mode === "stream") {
+          this.send({ kind: "drift-overlay-action", action: "seek", position });
+        } else {
+          this.video.currentTime = position; // mirroring: the TV shows what the page's video plays
+        }
+      },
     });
     // Keys on the remote are the remote's: the page's own shortcuts (e.g. arrows to seek) mustn't fire as well.
     this.panel.addEventListener("keydown", (event) => {
@@ -458,25 +359,10 @@ class Remote {
       choice = undefined;
     }
     const dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-    const theme: Theme =
+    const theme: ThemeName =
       choice === "midnight" || choice === "daylight" || choice === "neon" ? choice : dark ? "midnight" : "daylight";
-    const tokens = THEMES[theme];
-    const set = (name: string, value: string) => {
-      this.panel.style.setProperty(name, value);
-    };
-    set("--bg", tokens.bg);
-    set("--raised", tokens.raised);
-    set("--text", tokens.text);
-    set("--muted", tokens.muted);
-    set("--accent", tokens.accent);
-    set("--on-accent", tokens.onAccent);
-    set("--track", tokens.track);
-    set("--buffer", tokens.buffer);
-    set("--control", tokens.control);
-    set("--ok", tokens.ok);
-    set("--warn", tokens.warn);
-    set("--radius", tokens.radius);
-    set("--title-font", tokens.titleFont);
+    const tokens = THEME_TOKENS[theme];
+    for (const [key, name] of TOKEN_VARS) this.panel.style.setProperty(name, tokens[key]);
     this.panel.style.colorScheme = theme === "daylight" ? "light" : "dark";
   }
 }
