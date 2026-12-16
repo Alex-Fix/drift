@@ -53,3 +53,16 @@ def test_box_claiming_more_than_its_parent_is_refused(tmp_path: Path) -> None:
     path.write_bytes(bytes(data))
     with pytest.raises(ClipError):
         read_clip(path)
+
+
+def test_a_truncated_avcc_record_is_a_clip_error(tmp_path: Path) -> None:
+    data = bytearray((FIXTURES / "h264.mp4").read_bytes())
+    at = data.index(b"avcC") - 4  # the box starts with its size
+    (size,) = struct.unpack(">I", data[at : at + 4])
+    # Shrink the record to 4 bytes of payload and turn the rest into a `free` box, so every parent size still holds.
+    data[at : at + 4] = struct.pack(">I", 12)
+    data[at + 12 : at + 20] = struct.pack(">I4s", size - 12, b"free")
+    clip = tmp_path / "short-avcc.mp4"
+    clip.write_bytes(bytes(data))
+    with pytest.raises(ClipError, match="truncated avcC"):
+        read_clip(clip)

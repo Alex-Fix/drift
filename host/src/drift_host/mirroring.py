@@ -38,7 +38,9 @@ class _Active:
     queue: asyncio.Queue[dict[str, object]] = field(default_factory=lambda: asyncio.Queue(QUEUE_SIZE))
     video: VideoStream | None = None
     config: VideoConfig | None = None
+    has_audio: bool = False  # the session was started with an audio stream
     audio: AudioStream | None = None
+    audio_ignored: bool = False  # already logged that audio arrived for a session without audio
     anchor: tuple[int, int] | None = None  # (first media ts in µs, its NTP time)
     need_keyframe: bool = False
     dropped: int = 0
@@ -63,13 +65,18 @@ class Mirroring:
         self._receivers = receivers
         self._emit = emit
         self._active: _Active | None = None
+        self._starting = asyncio.Lock()  # starts run one at a time so none can overwrite another's session
 
     async def start(self, device: str, *, audio: bool) -> str:
         """Start mirroring to `device` (replacing any current session); returns the new session id."""
+        async with self._starting:
+            return await self._start(device, audio=audio)
+
+    async def _start(self, device: str, *, audio: bool) -> str:
         if self._active is not None:
             await self._end(self._active, reason=None)
         session = await self._connect(device, audio=audio)
-        active = _Active(secrets.token_hex(16), session)
+        active = _Active(secrets.token_hex(16), session, has_audio=audio)
         active.tasks = [
             asyncio.create_task(self._pump(active)),
             asyncio.create_task(self._watch(active)),
@@ -124,8 +131,10 @@ class Mirroring:
             self._status(active, "mirroring")
 
     async def close(self) -> None:
-        if self._active is not None:
-            await self._end(self._active, reason=None)
+        # Waits for a start in progress, so a session that is still connecting is ended too, not missed.
+        async with self._starting:
+            if self._active is not None:
+                await self._end(self._active, reason=None)
 
     def _current(self, session_id: str) -> _Active:
         if self._active is None or self._active.id != session_id or self._active.stopping:
@@ -145,6 +154,13 @@ class Mirroring:
                     active.need_keyframe = True
 
     async def _send(self, active: _Active, message: dict[str, object]) -> None:
+        if message["type"] == "audio" and not active.has_audio:
+            # Not counted as a drop (that count asks the browser to lower the video quality) and before the clock
+            # is read, so stray audio can't set the session's time anchor.
+            if not active.audio_ignored:
+                active.audio_ignored = True
+                log.info("dropping audio for a mirroring session started without audio")
+            return
         data = base64.b64decode(cast(str, message["data"]), validate=True)
         timestamp = active.ntp(cast(int, message["ts"]))
         if message["type"] == "audio":

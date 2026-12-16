@@ -1,7 +1,10 @@
+import asyncio
 import io
 import json
 import struct
 from collections.abc import Awaitable, Callable
+
+import pytest
 
 from drift_host import __version__, messaging
 from drift_host.airplay import Device
@@ -107,3 +110,16 @@ async def test_serve_ends_the_session_on_an_oversized_frame() -> None:
     stdout = io.BytesIO()
     await serve(FakeReceivers(), stdin, stdout)
     assert frames(stdout.getvalue()) == [{"v": 1, "type": "error", "code": "message_too_large"}]
+
+
+async def test_a_late_pin_answers_pairing_failed(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("drift_host.app.PAIRING_TIMEOUT", 0.01)
+    stdout = io.BytesIO()
+    host = Host(FakeReceivers(), messaging.Writer(stdout))
+    begin = {"v": 1, "type": "pair_begin", "id": "1", "device": "AA:BB"}
+    await host.handle(json.dumps(begin).encode())
+    await asyncio.sleep(0.1)  # the pairing wait runs out
+    late = {"v": 1, "type": "pair_pin", "id": "2", "device": "AA:BB", "pin": "4321"}
+    await host.handle(json.dumps(late).encode())
+    assert frames(stdout.getvalue())[1] == {"v": 1, "type": "error", "id": "2", "code": "pairing_failed"}
+    assert "AA:BB" not in host._pairings

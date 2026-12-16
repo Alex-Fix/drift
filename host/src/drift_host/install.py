@@ -19,7 +19,7 @@ import json
 import re
 import stat
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Literal
 
@@ -73,6 +73,13 @@ _SYSTEM_DIRS: dict[System, dict[Browser, Path]] = {
     },
 }
 
+# Brave's own user-data directory, relative to the home directory (where its profiles live, whatever manifest folder it
+# reads).
+_BRAVE_PROFILE: dict[System, Path] = {
+    "darwin": _MAC / "BraveSoftware",
+    "linux": Path(".config/BraveSoftware"),
+}
+
 # Windows: HKCU\<key>\<HOST_NAME> → default value = manifest path. Vivaldi reads Chrome's key.
 _REGISTRY_KEYS: dict[Browser, str] = {
     "chrome": r"Software\Google\Chrome\NativeMessagingHosts",
@@ -90,6 +97,9 @@ class Plan:
     manifest: Path
     manifest_text: str
     registry_key: str | None
+    # User-data directories whose existence means a browser using this plan is installed; empty: the manifest's
+    # grandparent.
+    profiles: tuple[Path, ...] = ()
 
 
 def plan(
@@ -140,7 +150,10 @@ def plan(
         },
         indent=2,
     )
-    return Plan(launcher, launcher_text, manifest, manifest_text + "\n", registry_key)
+    profiles: tuple[Path, ...] = ()
+    if browser == "brave" and scope == "user" and system != "win32":
+        profiles = (home / _BRAVE_PROFILE[system],)
+    return Plan(launcher, launcher_text, manifest, manifest_text + "\n", registry_key, profiles)
 
 
 def plans(
@@ -156,8 +169,7 @@ def plans(
 ) -> list[Plan]:
     """One plan per distinct location: browsers that share one (Brave reads Chrome's manifest directory on macOS and
     Linux; Vivaldi reads Chrome's registry key on Windows) share a plan."""
-    seen: set[Path | str] = set()
-    out = []
+    out: dict[Path | str, Plan] = {}
     for browser in browsers:
         p = plan(
             browser,
@@ -170,17 +182,26 @@ def plans(
             scope=scope,
         )
         location = p.registry_key if p.registry_key is not None else p.manifest
-        if location not in seen:
-            seen.add(location)
-            out.append(p)
-    return out
+        first = out.get(location)
+        if first is None:
+            out[location] = p
+        elif p.registry_key is None:
+            # Brave shares Chrome's plan but has its own profile folder: either one makes the plan present.
+            out[location] = replace(first, profiles=(*_profiles(first), *_profiles(p)))
+    return list(out.values())
+
+
+def _profiles(p: Plan) -> tuple[Path, ...]:
+    return p.profiles or (p.manifest.parent.parent,)
 
 
 def browser_present(p: Plan) -> bool:
     """Whether the browser this plan is for has a profile here (its user-data directory exists). Per-user installs of
     "all" browsers skip the others, so drift doesn't leave folders for browsers that aren't installed; Windows uses
     registry keys and installs them all."""
-    return p.registry_key is not None or p.manifest.parent.parent.is_dir()
+    if p.registry_key is not None:
+        return True
+    return any(d.is_dir() for d in _profiles(p))
 
 
 def current_system() -> System:
@@ -211,8 +232,12 @@ def install(p: Plan) -> None:
             winreg.SetValueEx(key, "", 0, winreg.REG_SZ, str(p.manifest))
 
 
-def uninstall(p: Plan) -> None:
+def uninstall(p: Plan, *, keep_launcher: bool = False) -> None:
+    """Remove what install wrote. The launcher is shared by every browser's registration: keep it when only some
+    browsers are being unregistered."""
     p.manifest.unlink(missing_ok=True)
+    if p.launcher is not None and not keep_launcher:
+        p.launcher.unlink(missing_ok=True)  # receivers.json beside it stays: it holds the pairing credentials
     if p.registry_key is not None and sys.platform == "win32":
         import winreg
 

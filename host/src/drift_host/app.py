@@ -139,6 +139,7 @@ class Host:
         pairing = _Pairing()
         pairing.task = asyncio.create_task(self._receivers.pair(device, pairing.read_pin))
         self._pairings[device] = pairing
+        pairing.task.add_done_callback(lambda task: self._pairing_ended(device, pairing, task))
         asked = asyncio.create_task(pairing.asked.wait())
         await asyncio.wait({asked, pairing.task}, return_when=asyncio.FIRST_COMPLETED)
         asked.cancel()
@@ -146,10 +147,19 @@ class Host:
             self._pairings.pop(device, None)
             pairing.task.result()  # raises the receiver's refusal
 
+    def _pairing_ended(self, device: str, pairing: _Pairing, task: asyncio.Task[None]) -> None:
+        """A pairing task finished (done, failed, timed out or cancelled): forget it, and mark its error retrieved."""
+        if self._pairings.get(device) is pairing:
+            del self._pairings[device]
+        if not task.cancelled() and (failure := task.exception()) is not None:
+            log.info("pairing ended: %s", type(failure).__name__)
+
     async def _pair_pin(self, device: str, pin: str) -> None:
         pairing = self._pairings.pop(device, None)
         if pairing is None or pairing.task is None or not pairing.asked.is_set():
             raise ProtocolError("pairing_failed")  # no pairing waiting for a PIN
+        if pairing.pin.done() or pairing.task.done():
+            raise ProtocolError("pairing_failed")  # the wait for the PIN ran out (or the receiver gave up)
         pairing.pin.set_result(pin)
         try:
             await pairing.task
@@ -172,7 +182,7 @@ class Host:
 
 async def serve(receivers: Receivers, stdin: BinaryIO, stdout: BinaryIO) -> None:
     """Run until the browser closes the pipe."""
-    writer = messaging.Writer(stdout)
+    writer = messaging.BackgroundWriter(stdout)  # never blocks the event loop on a full pipe
     host = Host(receivers, writer)
     try:
         while True:
@@ -188,5 +198,10 @@ async def serve(receivers: Receivers, stdin: BinaryIO, stdout: BinaryIO) -> None
     except EOFError:
         log.warning("browser closed the pipe mid-message")
     finally:
-        await host.close()
-        await receivers.close()
+        try:
+            await host.close()
+        finally:
+            try:
+                await receivers.close()
+            finally:
+                await asyncio.to_thread(writer.close)  # last, and always: it writes the frames still queued

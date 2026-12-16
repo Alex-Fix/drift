@@ -1,4 +1,5 @@
-"""AirPlay receivers. The only module that imports pyatv; the rest of the host sees the Receivers protocol."""
+"""AirPlay receivers. pyatv is imported here, in mirror/pyatv_control.py (which this module loads for open_mirror and
+open_playback) and in cli.py's check command; the rest of the host sees the Receivers protocol."""
 
 from __future__ import annotations  # TYPE_CHECKING-only names in annotations (Python < 3.14)
 
@@ -11,13 +12,26 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Protocol
 
-from drift_host.protocol import ProtocolError
+from drift_host.protocol import NAME, ProtocolError
 
 if TYPE_CHECKING:
     from pyatv.interface import BaseConfig, Storage
 
     from drift_host.mirror.pyatv_control import PyatvControl
     from drift_host.mirror.session import Control
+
+
+def _fit(text: str, limit: int) -> str:
+    """At most `limit` UTF-16 code units (the extension's way of counting), never cutting a surrogate pair in half."""
+    text = "".join(
+        "\ufffd" if 0xD800 <= ord(char) <= 0xDFFF else char for char in text
+    )  # lone surrogates can't be sent
+    units = 0
+    for i, char in enumerate(text):
+        units += 2 if ord(char) > 0xFFFF else 1
+        if units > limit:
+            return text[:i]
+    return text
 
 
 @dataclass(frozen=True)
@@ -29,9 +43,14 @@ class Device:
     paired: bool = False  # drift has pairing credentials for it
 
     def to_message(self) -> dict[str, object]:
-        message: dict[str, object] = {"id": self.id, "name": self.name, "mirror": self.mirror, "paired": self.paired}
+        message: dict[str, object] = {
+            "id": self.id,
+            "name": _fit(self.name, NAME.max_len),
+            "mirror": self.mirror,
+            "paired": self.paired,
+        }
         if self.model:
-            message["model"] = self.model
+            message["model"] = _fit(self.model, NAME.max_len)
         return message
 
 

@@ -75,7 +75,7 @@ class MirrorError(Exception):
 class Timings:
     heartbeat: float = 1.0
     feedback: float = 2.0
-    teardown: float = 2.0  # the Samsung never answers TEARDOWN; don't wait long for it
+    teardown: float = 2.0  # max wait per TEARDOWN: the Samsung answers the stream one but not the session one
 
 
 @dataclass
