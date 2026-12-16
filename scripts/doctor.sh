@@ -17,7 +17,7 @@ check node node "brew install node  (24+)"
 check npm  npm  "comes with node"
 check uv   uv   "brew install uv  (or https://docs.astral.sh/uv/)"
 info "Optional"
-check ffmpeg     ffmpeg     "brew install ffmpeg  (relay / tab capture, later phases)" 0
+check ffmpeg     ffmpeg     "brew install ffmpeg  (making test clips for drift-host mirror-file; drift never runs it)" 0
 check shellcheck shellcheck "brew install shellcheck  (scripts/lint.sh)" 0
 
 if command -v node >/dev/null && (( $(node -p 'process.versions.node.split(".")[0]') < 24 )); then

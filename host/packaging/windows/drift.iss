@@ -1,7 +1,7 @@
 ; Inno Setup script for the Windows installer around the packaged drift-host (scripts/build-host.sh first).
 ; Built by scripts/build-installer.sh, which sets these environment variables. Per user, no admin rights:
 ; installs to %LOCALAPPDATA%\Programs\drift and registers drift-host with every Chromium browser (HKCU).
-; Signing (unsigned until secrets exist): build-installer.sh passes /S with a sign tool when one is configured.
+; Signing: not yet. build-installer.sh runs ISCC with no sign tool, so the installer is unsigned until that script gets one.
 #define AppVersion GetEnv("DRIFT_VERSION")
 #define AppVersionNumber GetEnv("DRIFT_VERSION_NUMBER")
 #define ExtensionId GetEnv("DRIFT_EXTENSION_ID")
