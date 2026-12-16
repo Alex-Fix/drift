@@ -4,6 +4,7 @@ Every message — request, response, event or notification — is checked agains
 never ignored.
 """
 
+import math
 import re
 from dataclasses import dataclass
 from typing import Final, Literal, get_args
@@ -244,9 +245,14 @@ def parse(raw: object) -> dict[str, object]:
     return message
 
 
+def _length(value: str) -> int:
+    """Length in UTF-16 code units, which is how the extension counts (`String.length`); lone surrogates count too."""
+    return len(value.encode("utf-16-le", "surrogatepass")) // 2
+
+
 def error(code: ErrorCode, request_id: object = None) -> dict[str, object]:
     message: dict[str, object] = {"v": VERSION, "type": "error", "code": code}
-    if isinstance(request_id, str) and 0 < len(request_id) <= ID.max_len:
+    if isinstance(request_id, str) and 0 < _length(request_id) <= ID.max_len:
         message["id"] = request_id
     return message
 
@@ -272,12 +278,14 @@ def _is_int(value: object) -> bool:
 def _check(spec: Spec, value: object) -> None:
     match spec:
         case Str(max_len):
-            if not isinstance(value, str) or not 0 < len(value) <= max_len:
+            if not isinstance(value, str) or not 0 < _length(value) <= max_len:
                 raise ProtocolError("invalid_message")
         case Num(low, high, integer):
             if not (_is_int(value) or isinstance(value, float)) or (integer and not _is_int(value)):
                 raise ProtocolError("invalid_message")
             assert isinstance(value, int | float)
+            if isinstance(value, float) and not math.isfinite(value):  # 1e999 decodes to inf
+                raise ProtocolError("invalid_message")
             if value < low or (high is not None and value > high):
                 raise ProtocolError("invalid_message")
         case OneOf(values):
@@ -286,7 +294,7 @@ def _check(spec: Spec, value: object) -> None:
         case Url():
             _check_url(value)
         case Pattern(regex):
-            if not isinstance(value, str) or len(value) > 256 or re.fullmatch(regex, value) is None:
+            if not isinstance(value, str) or _length(value) > 256 or re.fullmatch(regex, value) is None:
                 raise ProtocolError("invalid_message")
         case Bool():
             if not isinstance(value, bool):
@@ -313,8 +321,11 @@ def _check(spec: Spec, value: object) -> None:
 
 
 def _check_url(value: object) -> None:
-    if not isinstance(value, str) or not 0 < len(value) <= URL_MAX:
+    if not isinstance(value, str) or not 0 < _length(value) <= URL_MAX:
         raise ProtocolError("invalid_message")
+    # The literal prefix keeps this in step with the extension, whose URL parser is more lenient (`http:example.com`).
+    if not value.startswith(("http://", "https://")):
+        raise ProtocolError("unsupported_url")
     try:
         parts = urlsplit(value)
     except ValueError as e:

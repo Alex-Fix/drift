@@ -332,9 +332,13 @@ function check(spec: Spec, value: unknown): void {
   }
 }
 
-/** Only http(s) URLs with a host ever reach a receiver; `file:`, `blob:`, `data:` and the like are refused. */
+/** Only `http://` / `https://` URLs with a host ever reach a receiver; `file:`, `blob:`, `data:` and the like are refused. */
 export function checkUrl(value: unknown): void {
   if (typeof value !== "string" || value.length === 0 || value.length > URL_MAX) fail();
+  // The literal prefix and a host right after `//` keep this in step with the host's check: the URL parser also
+  // accepts `http:example.com`, `https:///example.com` and upper-case schemes, which the host refuses.
+  const rest = value.startsWith("https://") ? value.slice(8) : value.startsWith("http://") ? value.slice(7) : undefined;
+  if (rest === undefined || rest.startsWith("/")) throw new ProtocolError("unsupported_url");
   let url: URL;
   try {
     url = new URL(value);
