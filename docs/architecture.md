@@ -63,8 +63,10 @@ page remote); messages between the extension and the host: [`protocol.md`](proto
 
 ### A mirroring session
 
-1. **Popup → Send to TV** (a video the TV can't fetch itself). The background injects `capture.js` into the video's frame, which checks DRM and picks the
-   best encoder rung the machine supports.
+1. **Popup → Send to TV** (a video the TV can't fetch itself). The background injects `capture.js` into the video's frame,
+   which checks DRM and picks the best encoder rung the machine supports. If the page's video can't be captured, the
+   background falls back to tab capture: `capture.js` only reports where the video sits, and the offscreen document
+   picks the rung from the size of the cropped tab.
 2. **`mirror_start`.** The host pair-verifies with the TV and sets up the screen and audio streams (retrying while
    the TV releases a previous session).
 3. **Media.** The page (or the offscreen tab capture) encodes; `video`/`audio` notifications go page → background →
@@ -89,6 +91,9 @@ docks below or above it in tab capture (the TV gets that part of the screen).
 
 ## Host (`host/src/drift_host/`)
 
+- `cli.py` — the entry point. When the browser starts `drift-host chrome-extension://<id>/`, it runs the native-messaging
+  loop; any other call is a developer command (`scan`, `pair`, `mirror-file`, `stream-url`, `check`,
+  `install`, `uninstall`). It also picks the per-user log and data directories.
 - `messaging.py` — length-prefixed stdio framing with size limits; stdout is reserved for messages.
 - `protocol.py` — message validation (mirrors the extension).
 - `app.py` — dispatch: requests as tasks, media inline; two-step pairing; one session across both kinds.
@@ -121,12 +126,12 @@ drift ships as the extension (Chrome Web Store) plus drift-host, packaged per sy
       │                         scripts/build-installer.sh (host/packaging/…)
       │            ┌─────────────────────┬──────────────────────────┬───────────────────────┐
       │            ▼                     ▼                          ▼                       │
-      │   macOS .pkg (arm64, x86_64)  Windows setup .exe        Linux .deb / .rpm            │
+      │   macOS .pkg (arm64)          Windows setup .exe        Linux .deb / .rpm            │
       │   /Library/Application        %LOCALAPPDATA%\Programs   /opt/drift                   │
       │   Support/drift, root-owned   \drift, per user          root-owned                   │
       │   postinstall: install        [Run]: install            postinstall: install         │
       │     --system (all browsers)     (HKCU, all browsers)      --system (all browsers)    │
-      │            └──────── CI: install → verify_install.py → uninstall → verify ─────────┘
+      │            └── CI (.deb only): install → verify_install.py → uninstall → verify ───┘
       ▼
  uv build ──► wheel + sdist (PyPI, trusted publishing)
 ```

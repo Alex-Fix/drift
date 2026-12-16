@@ -19,13 +19,16 @@ page you use it on.
 
 ## What goes over your local network
 
-drift talks only to devices on your local network, and only to send what you asked for:
+drift talks only to devices on your local network: to find TVs, to pair with them, and to send what you asked for:
 
-- **Finding TVs:** drift-host listens for AirPlay devices on your network (mDNS/Bonjour), as any AirPlay app does.
+- **Finding TVs:** drift-host searches your network for AirPlay devices (mDNS/Bonjour), as any AirPlay app does. It does
+  this each time you open the popup, and when you press Rescan.
 - **When you press Send to TV:** if the video has a plain address (MP4 or HLS), that address goes to your TV, which then
   loads the video from the same website your browser got it from. Otherwise drift sends the video and sound themselves
   (mirroring), encrypted, from your computer to your TV.
-- Nothing else is sent, and nothing at all happens until you press Send to TV.
+- **Pairing with a TV**, the first time you use one: when you click **Pair…** and type the PIN the TV shows, drift-host
+  exchanges keys with that TV. This happens before any Send to TV and sends nothing about what you watch.
+- Nothing else is sent.
 
 ## What drift reads on the page
 
@@ -39,7 +42,7 @@ Videos protected by DRM (Netflix, Disney+ and similar) are never captured or sen
 ## Links
 
 The only time drift opens anything on the internet is when you click **Download** in its popup: that opens drift's
-download page on GitHub (https://github.com/Alex-Fix/drift/releases) in a new tab.
+download page on GitHub (https://github.com/Alex-Fix/drift/releases/latest) in a new tab.
 
 ## Changes and contact
 

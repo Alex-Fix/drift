@@ -22,8 +22,9 @@ description says drift isn't affiliated with Apple.
 >
 > • Play on TV: when a video has a plain address (MP4 or HLS), your TV fetches and plays it itself, in full quality.
 > Your computer only sends commands, so it stays free while you watch.
-> • Mirroring for everything else: drift encodes the page's video with your computer's graphics hardware, up to 4K at
-> 60 frames per second, with the sound on the TV. If your TV can't play a video's address, drift switches to
+> • Mirroring for everything else: drift encodes the page's video on your computer's graphics hardware where there is an
+> encoder for it (H.264 falls back to software encoding when there is none), up to 4K at 60 frames per second, with the
+> sound on the TV. If your TV can't play a video's address, drift switches to
 > mirroring by itself.
 > • A remote right on the page: pause, seek and skip from the page you're on, or bring the video back to it where the
 > TV was.

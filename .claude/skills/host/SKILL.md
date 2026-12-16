@@ -1,6 +1,6 @@
 ---
 name: host
-description: Conventions for drift-host (host/, Python ≥ 3.12, uv) — module boundaries (messaging framing, protocol validation, app dispatch, airplay via pyatv, relay, install), asyncio rules, stdout-is-the-channel logging, native-messaging registration per OS and browser, pyatv and ffmpeg notes, tooling (ruff, mypy strict, pytest-asyncio with fakes). Use when changing anything under host/ or debugging the host from the browser.
+description: Conventions for drift-host (host/, Python ≥ 3.12, uv) — module boundaries (messaging framing, protocol validation, app dispatch, airplay via pyatv, mirroring, streaming and playback, install), asyncio rules, stdout-is-the-channel logging, native-messaging registration per OS and browser, pyatv notes, tooling (ruff, mypy strict, pytest-asyncio with fakes). Use when changing anything under host/ or debugging the host from the browser.
 ---
 
 # Host
@@ -11,8 +11,12 @@ description: Conventions for drift-host (host/, Python ≥ 3.12, uv) — module 
 |---|---|
 | `messaging.py` | stdio framing (32-bit native-endian length + UTF-8 JSON), size limits, binary stdio on Windows |
 | `protocol.py` | `MESSAGES` table, `parse`, `ProtocolError`, `error()` — mirrors `extension/src/protocol.ts` |
-| `app.py` | `Host.handle` (one task per request, never raises), `serve` loop |
-| `airplay.py` | `Receivers` protocol + `PyatvReceivers` (scan, pair, URL playback, `open_mirror`); imports `pyatv` lazily |
+| `app.py` | `Host.receive` (one task per request, never raises; media handled inline in arrival order; dispatches to the modules below), `serve` loop. `Host.handle` is a test helper |
+| `airplay.py` | `Receivers` protocol + `PyatvReceivers` (scan, pair, `open_playback`, `open_mirror`); imports `pyatv` lazily |
+| `mirroring.py` | `Mirroring`: the extension's mirroring messages, at most one session, fed by `video`/`audio` notifications in arrival order |
+| `streaming.py` | `Streaming`: the extension's stream messages, at most one URL-playback session, reported with `stream_status` |
+| `playback.py` | `PlaybackSession`: AirPlay 2 URL playback through the playback queue (the receiver fetches the URL itself) |
+| `retry.py` | retrying a receiver that is unreachable for a while, for both kinds of session |
 | `mirror/session.py` | `MirrorSession`: one mirroring session's lifecycle over a `Control` (no pyatv; tested with a fake TV) |
 | `mirror/pyatv_control.py` | `PyatvControl`: the real `Control` — pyatv **internals** (pair-verify, RTSP, timing, event channel) |
 | `mirror/packets.py` | data-channel packets: header (128 B, LE), heartbeat, codec packets (avcC + trailer / `hvc1` box), `FrameSealer` (ChaCha20-Poly1305) |
@@ -21,7 +25,7 @@ description: Conventions for drift-host (host/, Python ≥ 3.12, uv) — module 
 | `mirror/clock.py` | NTP timestamps on the timing server's clock |
 | `mirror/mp4.py` | first video track of a plain MP4 (for `mirror-file`): avcC/hvcC + sample table; no B-frames |
 | `install.py` | `plan()` (pure, tested per OS) + `install()`/`uninstall()` — manifests, launcher, Windows registry |
-| `cli.py` | `drift-host chrome-extension://…` → serve; `scan`, `pair`, `mirror-file`, `install`, `uninstall` for developers |
+| `cli.py` | `drift-host chrome-extension://…` → serve; developer commands `scan`, `pair`, `mirror-file`, `stream-url`, `check`, `install`, `uninstall` (`main`) |
 
 ## Rules
 
@@ -34,7 +38,7 @@ description: Conventions for drift-host (host/, Python ≥ 3.12, uv) — module 
 - Paths via `pathlib` + `platformdirs`; anything OS-specific has a branch for `darwin`, `linux` and `win32` and a
   test for each (CI runs all three).
 - New dependencies: free/OSS, added with `uv add`, lockfile committed.
-- `pyatv` is imported only in `airplay.py` and `mirror/pyatv_control.py`. The latter uses pyatv internals, so pyatv
+- `pyatv` is imported only in `airplay.py`, `mirror/pyatv_control.py` and `cli.py` (the `check` command). The latter uses pyatv internals, so pyatv
   is pinned to a minor version (`<0.19`); bumping it means updating `tests/test_pyatv_compat.py` and re-running a
   live mirroring check on a receiver.
 - Mirroring protocol facts (handshake order, keys, packet formats) come from the Phase 0 spike log in
@@ -43,9 +47,12 @@ description: Conventions for drift-host (host/, Python ≥ 3.12, uv) — module 
 ## pyatv notes
 
 - pyatv is typed (`py.typed`): use `pyatv.interface.AppleTV` / `BaseConfig` under `TYPE_CHECKING`, not `Any`.
-- `pyatv.scan(loop, timeout=<int seconds>)` → configs; keep those with an `identifier` and an AirPlay service. `pyatv.connect(config, loop)` →
-  `atv.stream.play_url(url, position=…)`, `atv.remote_control.{play,pause,set_position,stop}`, `atv.push_updater`
-  for status. `await asyncio.gather(*atv.close())` when done (close returns tasks).
+- `pyatv.scan(loop, timeout=<int seconds>)` → configs; keep those with an `identifier` and an AirPlay service. Playback does not use
+  pyatv's stream or remote-control API: `PyatvReceivers.open_playback` connects with `PyatvControl.connect`
+  (`mirror/pyatv_control.py`), and `PlaybackSession` (`playback.py`) drives the receiver over the AirPlay 2 control
+  channel: `POST /command` on a type-130 stream, with status from `playbackInfo` polling and event-channel
+  notifications (see `streaming.py`). Nothing in `host/` calls `play_url`, `remote_control` or `push_updater`.
+  Close receivers and controls with `close()` when done.
   pyatv exceptions map to codes in `_receiver_errors()` (auth → `pairing_required`, connection → `device_unreachable`).
 - tvOS may require AirPlay pairing depending on "Allow Access": `pyatv.pair(config, Protocol.AirPlay, loop)` → PIN on
   screen → `credentials` stored per device (`security` skill: 0600, never logged); pyatv's
@@ -53,12 +60,15 @@ description: Conventions for drift-host (host/, Python ≥ 3.12, uv) — module 
 - `srptools` is pinned `<2` (pyatv passes `private` positionally, 2.0 made it keyword-only);
   `tests/test_pyatv_compat.py` fails when that breaks again. Check it before accepting a Dependabot bump.
 - Credentials: `user_data_dir("drift")/receivers.json` (pyatv `FileStorage`, owner-only dir); `drift-host pair
-  --device <id>` writes them; the Samsung UCU7000 (AirPlay 2 TV) needs pairing before `play_url`.
-- `atv.stream.play_url` blocks until the media ends — run it as a task, never await it in a request handler. It
-  also serves a local file if the URL string is an existing path: only ever pass validated `http(s)` URLs.
-- Third-party AirPlay 2 TVs may not implement URL playback at all (Samsung UCU7000: `POST /play` → 404); see the
-  v1 design's "Receiver findings". `drift-host pair --pin-file <f>` pairs without a terminal (PIN written to `<f>`).
-- Try things without the browser: `uv run drift-host scan`, `uv run atvremote --id <id> play_url=<url>` (pyatv CLI).
+  --device <id>` writes them; the Samsung UCU7000 (AirPlay 2 TV) needs pairing before URL playback.
+- Do not use pyatv's `play_url`: it blocks until the media ends and serves a local file when given an existing path.
+  The host only passes a URL to the receiver after `protocol.py` has validated it as `http(s)` with a host.
+- Third-party AirPlay 2 TVs may not implement URL playback at all. A stream that is not playing within
+  `START_TIMEOUT` (8 s) of the load fails, and the extension falls back to mirroring (`streaming.py`). The Play on TV
+  order and values were verified on a Samsung UCU7000 (design doc 2026-11-14). `drift-host pair --pin-file <f>` pairs
+  without a terminal (PIN written to `<f>`).
+- Try things without the browser: `uv run drift-host scan`, `uv run drift-host stream-url --device <id> <url>` (URL
+  playback).
 
 ## Native messaging per OS
 

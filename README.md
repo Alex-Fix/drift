@@ -29,9 +29,12 @@ three themes: Midnight Glass and Daylight follow your system, and Neon Cinema is
 
 drift comes in two parts: the browser extension, and **drift-host**, a small companion app that talks to your TV.
 
-1. **The extension** from the Chrome Web Store. *The listing is on its way; until then, the extension is in each
-   [release](https://github.com/Alex-Fix/drift/releases) as `drift-extension-<version>.zip` (unzip it, then on
-   `chrome://extensions` turn on Developer mode and choose **Load unpacked**).*
+1. **The extension** from the Chrome Web Store. *The listing is on its way; until then, build the extension from source
+   (in `extension/`, run `npm ci` and `npm run build`), then on `chrome://extensions` turn on Developer mode and choose
+   **Load unpacked** on `extension/dist`. That build carries the store's key, so it has the id drift-host expects. The
+   `drift-extension-<version>.zip` in each [release](https://github.com/Alex-Fix/drift/releases) has no key, so loaded
+   unpacked it gets another id and can't reach drift-host; to use that copy, register its id with
+   `drift-host install --extension-id <id>`.*
 2. **drift-host** from the [latest release](https://github.com/Alex-Fix/drift/releases/latest):
 
    | Your system | Download |
