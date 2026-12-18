@@ -37,7 +37,7 @@ spoke them, so the version stayed 1.
 | Request | Fields | Response |
 |---|---|---|
 | `hello` | — | `hello` with `host` (version string) |
-| `scan` | `timeout_ms` (500–10000, optional, default 3000) | `devices` with `devices: [{ id, name, model? }]` |
+| `scan` | `timeout_ms` (500–10000, optional, default 3000) | `devices` with `devices: [{ id, name, model? }]`. AirPlay receivers have their own identifier; Google Cast receivers (Chromecast, Android TV) have `cast:<uuid>`, `mirror: false` and `paired: true` (no pairing, no mirroring: they only take `stream_*`) |
 | `pair_begin` | `device` | `ok` once the receiver shows its PIN |
 | `pair_pin` | `device`, `pin` (4–8 digits) | `ok` when paired; `pairing_failed` for a wrong PIN or no pairing waiting |
 | `mirror_start` | `device`, `audio?` = `{ format: "pcm_s16", rate: 44100, channels: 2 }` (absent: video only) | `mirror_started` with `session`; replaces a running session |

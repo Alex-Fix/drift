@@ -7,6 +7,7 @@ from drift_host import __version__, messaging
 from drift_host.airplay import Device
 from drift_host.app import Host, serve
 from drift_host.mirror.session import Control
+from drift_host.playback import Playback, PlaybackSession, State
 from drift_host.protocol import ProtocolError
 from tests.fake_tv import FakeTV
 
@@ -30,6 +31,9 @@ class FakeReceivers:
 
     async def open_playback(self, device: str) -> Control:
         return await self.open_mirror(device)
+
+    async def open_stream(self, device: str, on_state: Callable[[State], None]) -> Playback:
+        return PlaybackSession(await self.open_playback(device), on_state=on_state)
 
     async def pair(self, device: str, read_pin: Callable[[], Awaitable[str]]) -> None:
         if device != "AA:BB":

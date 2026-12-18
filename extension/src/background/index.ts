@@ -38,6 +38,7 @@ const hostDropped = new Map<string, number>(); // session → frames the host ha
 const meters = new Map<number, Meter>(); // tab → video bytes sent per second (Stats for nerds)
 const overlays = new Map<number, number>(); // tab → frame showing the page remote
 const deviceNames = new Map<string, string>(); // receiver id → name, from the last scan (the remote shows it)
+const cannotMirror = new Set<string>(); // receivers that only play video addresses (Chromecast, Android TV): no mirroring fallback
 
 /** A stream the receiver plays itself, and the page video it came from (paused meanwhile). */
 interface Streamed {
@@ -107,7 +108,13 @@ async function answer(call: PopupCall): Promise<object> {
     case "host": {
       // pair_begin waits for the receiver to show its PIN; pair_pin for pairing to finish.
       const response = await client.request(call.request, call.request.type.startsWith("pair_") ? 30_000 : undefined);
-      if (response.type === "devices") for (const d of response.devices) deviceNames.set(d.id, d.name);
+      if (response.type === "devices") {
+        for (const d of response.devices) {
+          deviceNames.set(d.id, d.name);
+          if (d.mirror === false) cannotMirror.add(d.id);
+          else cannotMirror.delete(d.id);
+        }
+      }
       return { response };
     }
     case "send":
@@ -144,7 +151,7 @@ async function send(tabId: number, frameId: number, index: number, device: strin
     START_TIMEOUT_MS,
   );
   if (response.type === "error") {
-    if (!fallsBackOnError(response.code)) throw new Error(response.code);
+    if (!fallsBackOnError(response.code) || cannotMirror.has(device)) throw new Error(response.code);
     return startMirror(tabId, frameId, index, device, { title, fellBack: true });
   }
   if (response.type !== "stream_started") throw new Error("unexpected answer from drift-host");
@@ -188,7 +195,7 @@ function onStreamStatus(event: StreamStatusEvent): void {
   }
   streams.delete(tabId);
   void hideOverlay(tabId);
-  if (fallsBack(event, stream.played)) {
+  if (fallsBack(event, stream.played) && !cannotMirror.has(stream.device)) {
     info.fallingBack = true;
     void fallBackToMirror(tabId, stream, info);
   } else {

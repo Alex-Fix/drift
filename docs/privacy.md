@@ -21,7 +21,7 @@ page you use it on.
 
 drift talks only to devices on your local network, and only to send what you asked for:
 
-- **Finding TVs:** drift-host listens for AirPlay devices on your network (mDNS/Bonjour), as any AirPlay app does.
+- **Finding TVs:** drift-host listens for AirPlay devices and for Chromecast / Android TV devices on your network (mDNS/Bonjour), as any AirPlay or Cast app does.
 - **When you press Send to TV:** if the video has a plain address (MP4 or HLS), that address goes to your TV, which then
   loads the video from the same website your browser got it from. Otherwise drift sends the video and sound themselves
   (mirroring), encrypted, from your computer to your TV.

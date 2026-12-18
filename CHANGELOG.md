@@ -5,6 +5,11 @@ All notable changes to drift. The extension and the host share one version
 
 ## [Unreleased]
 
+### Added
+- **Android TV, Chromecast and Google TV (preview).** drift finds Google Cast receivers next to AirPlay TVs and plays
+  plain MP4 and HLS videos on them (Play on TV: pause, seek, ±10 s, position and length). No pairing needed. No
+  mirroring to Cast: a video that needs it is shown as unsupported. See [docs/android-tv-testing.md](docs/android-tv-testing.md).
+
 ## [1.0.0] — 2026-12-05
 
 The first stable release: 1.0.0-rc.2, unchanged.

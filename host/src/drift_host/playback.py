@@ -14,7 +14,7 @@ import logging
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Literal
+from typing import Literal, Protocol
 
 from drift_host.mirror.session import DEVICE_ID, SENDER, Control, Reply
 
@@ -79,6 +79,29 @@ def buffered_ahead(ranges: object, position: float | None) -> float | None:
 
 def _uuid() -> str:
     return str(uuid.uuid4()).upper()
+
+
+class Playback(Protocol):
+    """What `streaming.Streaming` needs from a URL-playback session, whichever receiver kind it talks to."""
+
+    @property
+    def ended(self) -> asyncio.Event: ...
+
+    async def start(self) -> None: ...
+
+    async def load(self, url: str, media_type: MediaType, position: float = 0.0) -> None: ...
+
+    async def replay(self, position: float = 0.0) -> None: ...
+
+    async def pause(self) -> None: ...
+
+    async def resume(self) -> None: ...
+
+    async def seek(self, position: float) -> float | None: ...
+
+    async def info(self) -> PlaybackInfo: ...
+
+    async def stop(self) -> None: ...
 
 
 class PlaybackSession:

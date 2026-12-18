@@ -9,6 +9,8 @@ from PyInstaller.utils.hooks import collect_submodules
 hidden = collect_submodules("drift_host") + [
     m for m in collect_submodules("pyatv") if not m.startswith("pyatv.scripts")
 ]
+# Google Cast (Chromecast, Android TV): pychromecast imports its controllers and protobuf messages lazily.
+hidden += collect_submodules("pychromecast") + collect_submodules("casttube")
 
 a = Analysis(
     [f"{SPECPATH}/entry.py"],

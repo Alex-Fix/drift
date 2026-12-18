@@ -270,7 +270,7 @@ async function scan(): Promise<void> {
     const remembered = await stored(RECEIVER_KEY);
     const known = devices.find((d) => d.id === remembered)?.id;
     device = known ?? pickReceiver(devices, undefined) ?? devices[0]?.id;
-    deviceNote = "No TVs found. Check that the TV is on and AirPlay is enabled.";
+    deviceNote = "No TVs found. Check that the TV is on, and that AirPlay (or Chromecast built-in) is enabled.";
     say("");
   } catch (e) {
     const missing = e instanceof Error && e.message === HOST_MISSING;
