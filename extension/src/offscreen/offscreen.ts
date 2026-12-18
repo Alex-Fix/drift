@@ -2,7 +2,8 @@
 // to where the page says the video is, and runs the shared pipeline. Lives in an offscreen document, so none of this
 // runs on the page's thread. Tab capture mutes the tab, which is what we want: sound plays on the receiver only.
 import { cropRect, type Placement } from "../capture/crop";
-import { chooseVideoConfig, encoderSupports } from "../capture/ladder";
+import { CAST_LADDER, LADDER, chooseVideoConfig, encoderSupports } from "../capture/ladder";
+import { aacSupported } from "../capture/aac";
 import { Pipeline } from "../capture/pipeline";
 import { MEDIA_PORT, type OffscreenCommand, type OffscreenStarted } from "../messages";
 
@@ -37,7 +38,11 @@ async function start(command: Extract<OffscreenCommand, { action: "start" }>): P
   const tab = { width: settings.width, height: settings.height };
   const box = command.placement ? cropRect(command.placement, tab) : undefined;
   const size = box ?? tab;
-  const choice = await chooseVideoConfig({ ...size, fps: settings.frameRate }, encoderSupports);
+  const choice = await chooseVideoConfig(
+    { ...size, fps: settings.frameRate },
+    encoderSupports,
+    command.cast ? CAST_LADDER : LADDER,
+  );
   if (choice === undefined) {
     stopTracks(stream);
     return { ok: false, error: "encoder_unavailable" };
@@ -51,7 +56,8 @@ async function start(command: Extract<OffscreenCommand, { action: "start" }>): P
       session: command.session,
       choice,
       video,
-      audio: stream.getAudioTracks()[0],
+      audio: command.audioFormat === "none" ? undefined : stream.getAudioTracks()[0],
+      audioFormat: command.audioFormat === "none" ? "pcm_s16" : command.audioFormat,
       send: (message) => {
         try {
           port.postMessage(message);
@@ -107,6 +113,9 @@ chrome.runtime.onMessage.addListener((raw: unknown, sender, sendResponse) => {
   switch (raw.action) {
     case "start":
       void start(raw).then(sendResponse);
+      return true;
+    case "probe-aac":
+      void aacSupported().then(sendResponse);
       return true;
     case "placement":
       if (running) running.placement = raw.placement;

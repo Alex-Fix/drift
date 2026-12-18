@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chooseMode, fallsBack, fallsBackOnError } from "../src/background/cast";
+import { audioFor, chooseMode, fallsBack, fallsBackOnError, isCast } from "../src/background/cast";
 
 const stream = (mediaType: string): unknown => expect.objectContaining({ mode: "stream", mediaType });
 const mirror = { mode: "mirror" };
@@ -57,5 +57,30 @@ describe("fallback", () => {
     expect(fallsBack({ state: "failed", reason: "stream_failed" }, true)).toBe(false);
     expect(fallsBack({ state: "stopped" }, false)).toBe(false);
     expect(fallsBack({ state: "loading" }, false)).toBe(false);
+  });
+});
+
+describe("which sound a session sends", () => {
+  it("sends PCM to an AirPlay receiver", () => {
+    expect(audioFor("AA:BB:CC:DD:EE:FF", true, false)).toBe("pcm_s16");
+    expect(audioFor("AA:BB:CC:DD:EE:FF", true, true)).toBe("pcm_s16");
+  });
+
+  it("sends AAC to a Cast receiver when the browser can encode it", () => {
+    expect(audioFor("cast:5e6f", true, true)).toBe("aac");
+  });
+
+  it("sends no sound to a Cast receiver when the browser can't encode AAC", () => {
+    expect(audioFor("cast:5e6f", true, false)).toBe("none");
+  });
+
+  it("sends no sound when the video has none", () => {
+    expect(audioFor("cast:5e6f", false, true)).toBe("none");
+    expect(audioFor("AA:BB:CC:DD:EE:FF", false, false)).toBe("none");
+  });
+
+  it("tells Cast receivers by their id prefix", () => {
+    expect(isCast("cast:5e6f")).toBe(true);
+    expect(isCast("AA:BB:CC:DD:EE:FF")).toBe(false);
   });
 });

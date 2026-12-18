@@ -7,6 +7,8 @@ from typing import BinaryIO, cast
 
 from drift_host import __version__, messaging
 from drift_host.airplay import Receivers
+from drift_host.cast import ID_PREFIX
+from drift_host.cast_mirroring import CastMirroring, CastSource
 from drift_host.mirroring import Mirroring
 from drift_host.playback import MediaType
 from drift_host.protocol import MESSAGES, VERSION, ErrorCode, ProtocolError, error, parse
@@ -37,6 +39,7 @@ class Host:
         self._writer = writer
         # One session at a time, either kind: starting one ends the other.
         self._mirroring = Mirroring(receivers, self._event)
+        self._cast_mirroring = CastMirroring(cast(CastSource, receivers), self._event)
         self._streaming = Streaming(receivers, self._event)
         self._pairings: dict[str, _Pairing] = {}
         self._tasks: set[asyncio.Task[None]] = set()
@@ -51,7 +54,11 @@ class Host:
                 request_id = cast(dict[str, object], raw).get("id")
             message = parse(raw)
             if message["type"] in _NOTIFICATIONS:
-                self._mirroring.media(message)
+                (
+                    self._cast_mirroring
+                    if self._cast_mirroring.owns(cast(str, message.get("session")))
+                    else self._mirroring
+                ).media(message)
                 return None
             if message["type"] not in _REQUESTS or "host" in message:
                 raise ProtocolError("unknown_type")  # a response or event sent our way
@@ -80,6 +87,7 @@ class Host:
             if pairing.task is not None:
                 pairing.task.cancel()
         await self._mirroring.close()
+        await self._cast_mirroring.close()
         await self._streaming.close()
 
     async def _answer(self, request: dict[str, object]) -> None:
@@ -106,12 +114,28 @@ class Host:
                 await self._pair_pin(cast(str, request["device"]), cast(str, request["pin"]))
             case "mirror_start":
                 await self._streaming.close()
-                session = await self._mirroring.start(cast(str, request["device"]), audio="audio" in request)
+                device = cast(str, request["device"])
+                audio = cast("dict[str, object] | None", request.get("audio"))
+                if device.startswith(ID_PREFIX):
+                    await self._mirroring.close()
+                    session = await self._cast_mirroring.start(
+                        device, audio=audio is not None and audio["format"] == "aac"
+                    )
+                else:
+                    if audio is not None and audio["format"] != "pcm_s16":
+                        raise ProtocolError("invalid_message")  # AirPlay takes PCM only
+                    await self._cast_mirroring.close()
+                    session = await self._mirroring.start(device, audio=audio is not None)
                 return {"type": "mirror_started", "session": session}
             case "mirror_stop":
-                await self._mirroring.stop(cast(str, request["session"]))
+                session_id = cast(str, request["session"])
+                if self._cast_mirroring.owns(session_id):
+                    await self._cast_mirroring.stop(session_id)
+                else:
+                    await self._mirroring.stop(session_id)
             case "stream_start":
                 await self._mirroring.close()
+                await self._cast_mirroring.close()
                 session = await self._streaming.start(
                     cast(str, request["device"]),
                     cast(str, request["url"]),

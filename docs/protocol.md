@@ -37,10 +37,10 @@ spoke them, so the version stayed 1.
 | Request | Fields | Response |
 |---|---|---|
 | `hello` | — | `hello` with `host` (version string) |
-| `scan` | `timeout_ms` (500–10000, optional, default 3000) | `devices` with `devices: [{ id, name, model? }]`. AirPlay receivers have their own identifier; Google Cast receivers (Chromecast, Android TV) have `cast:<uuid>`, `mirror: false` and `paired: true` (no pairing, no mirroring: they only take `stream_*`) |
+| `scan` | `timeout_ms` (500–10000, optional, default 3000) | `devices` with `devices: [{ id, name, model? }]`. AirPlay receivers have their own identifier; Google Cast receivers (Chromecast, Android TV) have `cast:<uuid>`, `mirror: true` and `paired: true` (no pairing needed). Older hosts reported them with `mirror: false` (stream only) |
 | `pair_begin` | `device` | `ok` once the receiver shows its PIN |
 | `pair_pin` | `device`, `pin` (4–8 digits) | `ok` when paired; `pairing_failed` for a wrong PIN or no pairing waiting |
-| `mirror_start` | `device`, `audio?` = `{ format: "pcm_s16", rate: 44100, channels: 2 }` (absent: video only) | `mirror_started` with `session`; replaces a running session |
+| `mirror_start` | `device`, `audio?` = `{ format: "pcm_s16" \| "aac", rate: 44100, channels: 2 }` (absent: video only). `pcm_s16` for AirPlay devices, `aac` for `cast:` devices (the host refuses the other combination with `invalid_message`) | `mirror_started` with `session`; replaces a running session. For a Cast receiver the host serves a live HLS stream to it (see architecture) |
 | `mirror_stop` | `session` | `ok` |
 | `stream_start` | `device`, `url` (`http`/`https`), `media_type` (`file`: MP4/MOV \| `streaming`: HLS), `position?` (seconds ≥ 0) | `stream_started` with `session`; the receiver fetches the URL itself. Replaces a running session (mirroring or stream) |
 | `stream_control` | `session`, `action` (`pause` \| `resume` \| `seek`), `position?` (seconds; required for `seek`) | `ok` |
@@ -63,7 +63,7 @@ the capture clock (the host anchors the first one of a session to its NTP clock,
 | Notification | Fields |
 |---|---|
 | `video` | `session`, `ts`, `key` (keyframe), `data` (base64: NAL units, each with a 4-byte big-endian length), `config?` = `{ codec: "h264" \| "hevc", record (base64 avcC / hvcC), width, height }` — required with the first keyframe and whenever the decoder setup changes |
-| `audio` | `session`, `ts`, `data` (base64: interleaved s16le stereo, 44.1 kHz) |
+| `audio` | `session`, `ts`, `data` (base64). With `pcm_s16`: interleaved s16le stereo, 44.1 kHz, any length up to the limit. With `aac`: exactly one raw AAC-LC frame (1024 samples, 44.1 kHz stereo, no ADTS header) |
 
 Media for a session that isn't running gets one `error` `session_unknown` without `id` (at most one per code per
 second). When the host falls behind it drops media and, after a dropped video frame, skips deltas until the next

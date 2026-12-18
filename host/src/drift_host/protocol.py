@@ -113,11 +113,12 @@ MESSAGES: Final[dict[str, tuple[Kind, dict[str, tuple[Spec, bool]]]]] = {
         "request",
         {
             "device": (DEVICE, True),
-            # absent: video only. The only format the host takes is what it wraps as uncompressed ALAC.
+            # absent: video only. `pcm_s16`: wrapped as uncompressed ALAC for AirPlay. `aac`: raw AAC-LC frames,
+            # one per `audio` message, for Cast receivers (they play HLS).
             "audio": (
                 Obj(
                     {
-                        "format": (OneOf(frozenset({"pcm_s16"})), True),
+                        "format": (OneOf(frozenset({"pcm_s16", "aac"})), True),
                         "rate": (Num(44100, 44100, integer=True), True),
                         "channels": (Num(2, 2, integer=True), True),
                     }

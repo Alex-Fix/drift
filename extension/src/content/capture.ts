@@ -5,9 +5,16 @@
 // Fallback (implementation step 8): when captureStream() refuses (cross-origin media), the background captures the
 // whole tab in an offscreen document, and this script only reports where the video is on screen.
 import type { Placement } from "../capture/crop";
-import { chooseVideoConfig, encoderSupports, type Choice } from "../capture/ladder";
+import { CAST_LADDER, LADDER, chooseVideoConfig, encoderSupports, type Choice } from "../capture/ladder";
+import { aacSupported } from "../capture/aac";
 import { Pipeline } from "../capture/pipeline";
-import { MEDIA_PORT, type CaptureCommand, type PlacementMessage, type PrepareResult } from "../messages";
+import {
+  MEDIA_PORT,
+  type CaptureCommand,
+  type MirrorAudio,
+  type PlacementMessage,
+  type PrepareResult,
+} from "../messages";
 
 const TRACK_WAIT_MS = 3000;
 
@@ -20,7 +27,7 @@ class Capture {
   private stopped = false;
   private readonly cleanups: (() => void)[] = [];
 
-  async prepare(index: number): Promise<PrepareResult> {
+  async prepare(index: number, cast: boolean): Promise<PrepareResult> {
     const video = document.querySelectorAll("video")[index];
     if (video === undefined) return { ok: false, error: "no_video" };
     if (video.mediaKeys !== null) return { ok: false, error: "drm" }; // never captured, not even by the fallback
@@ -36,12 +43,17 @@ class Capture {
     const width = settings.width ?? video.videoWidth;
     const height = settings.height ?? video.videoHeight;
     if (!width || !height) return { ok: false, error: "capture_failed", placement: placementOf(video) };
-    this.choice = await chooseVideoConfig({ width, height, fps: settings.frameRate }, encoderSupports);
+    this.choice = await chooseVideoConfig(
+      { width, height, fps: settings.frameRate },
+      encoderSupports,
+      cast ? CAST_LADDER : LADDER,
+    );
     if (this.choice === undefined) return { ok: false, error: "encoder_unavailable" };
     const { config } = this.choice;
     return {
       ok: true,
       audio: this.stream.getAudioTracks().length > 0,
+      aac: await aacSupported(),
       codec: this.choice.rung.codec,
       width: config.width,
       height: config.height,
@@ -49,7 +61,7 @@ class Capture {
     };
   }
 
-  start(session: string): void {
+  start(session: string, audioFormat: MirrorAudio): void {
     const video = this.stream?.getVideoTracks()[0];
     if (this.stream === undefined || this.choice === undefined || video === undefined) throw new Error("prepare");
     const port = this.connect();
@@ -66,7 +78,8 @@ class Capture {
       session,
       choice: this.choice,
       video,
-      audio: this.stream.getAudioTracks()[0],
+      audio: audioFormat === "none" ? undefined : this.stream.getAudioTracks()[0],
+      audioFormat: audioFormat === "none" ? "pcm_s16" : audioFormat,
       send: (message) => {
         this.post(port, message);
       },
@@ -201,10 +214,10 @@ if (globalThis.__driftCapture === undefined) {
     if (globalThis.__driftCapture !== capture) return false; // a newer injection owns this frame now
     switch (raw.action) {
       case "prepare":
-        void capture.prepare(raw.index).then(sendResponse);
+        void capture.prepare(raw.index, raw.cast).then(sendResponse);
         return true;
       case "start":
-        capture.start(raw.session);
+        capture.start(raw.session, raw.audioFormat);
         break;
       case "track":
         capture.track();

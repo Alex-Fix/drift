@@ -78,6 +78,7 @@ class CastPlayback:
         self._cast: Chromecast | None = None
         self._url: str | None = None
         self._media_type: MediaType = "file"
+        self._live = False
         self._ended = asyncio.Event()
         self._stopped = False
         self.state: State | None = None
@@ -98,8 +99,8 @@ class CastPlayback:
                 raise PlaybackError(f"receiver did not answer: {e!r}") from e
             raise
 
-    async def load(self, url: str, media_type: MediaType, position: float = 0.0) -> None:
-        self._url, self._media_type = url, media_type
+    async def load(self, url: str, media_type: MediaType, position: float = 0.0, *, live: bool = False) -> None:
+        self._url, self._media_type, self._live = url, media_type, live
         await self._play(position)
 
     async def replay(self, position: float = 0.0) -> None:
@@ -183,7 +184,12 @@ class CastPlayback:
         try:
             await asyncio.wait_for(
                 asyncio.to_thread(
-                    mc.play_media, url, content_type, current_time=position, autoplay=True, stream_type="BUFFERED"
+                    mc.play_media,
+                    url,
+                    content_type,
+                    current_time=position,
+                    autoplay=True,
+                    stream_type="LIVE" if self._live else "BUFFERED",
                 ),
                 COMMAND_TIMEOUT,
             )
@@ -240,11 +246,17 @@ class CastReceivers:
                     id=device_id,
                     name=info.friendly_name or "Cast receiver",
                     model=info.model_name or "Cast",
-                    mirror=False,
+                    mirror=True,  # through a live HLS stream drift-host serves (cast_mirroring.py)
                     paired=True,  # Cast has no pairing
                 )
             )
         return devices
+
+    def address(self, device: str) -> str:
+        """The IP address of a receiver found by the last scan."""
+        if device not in self._infos:
+            raise ProtocolError("unknown_device")
+        return str(self._infos[device].host)
 
     def open_stream(self, device: str, on_state: Callable[[State], None]) -> CastPlayback:
         if device not in self._infos:

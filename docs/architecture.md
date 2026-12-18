@@ -18,9 +18,18 @@ The host talks to two kinds of receiver, told apart by device id (`receivers.py`
 (`airplay.py`), and Google Cast (Chromecast, Android TV, Google TV) through pychromecast (`cast.py`). Both give
 `streaming.py` the same `playback.Playback` surface (start, load, pause, resume, seek, info, stop, ended), so the
 Play on TV session logic (status polling, 8 s start deadline, replay after the end) is shared. A Cast receiver is
-reported with `mirror: false` and `paired: true`: it only plays an address it can fetch itself (the Default Media
-Receiver), so the extension offers Play on TV for MP4/HLS addresses, never mirrors to it, and doesn't fall back to
-mirroring when it refuses a video. Design: [`plans/2026-12-18-android-tv-design.md`](plans/2026-12-18-android-tv-design.md).
+reported with `mirror: true` and `paired: true` (no pairing). Play on TV works as for AirPlay (MP4/HLS addresses the
+receiver fetches). Mirroring goes through a live HLS stream instead of AirPlay mirroring: see the next section.
+
+### Mirroring to Cast
+
+Cast has no mirroring protocol drift can use, so for `cast:` devices `app.py` hands the same `video` / `audio`
+notifications to `cast_mirroring.py`. Its `Segmenter` cuts them into ~2 s CMAF fragments (`mirror/fmp4.py`, at
+keyframes), `relay.py` serves the playlist, an init segment per decoder setup and the last 6 segments over HTTP to the
+receiver's IP only (bound to the interface facing it, random token path, stops with the session), and
+`cast.CastPlayback.load(..., live=True)` makes the Default Media Receiver play it. Audio is AAC from the browser's
+`AudioEncoder` (`protocol.md`: `audio.format: "aac"`); the extension encodes H.264 only for Cast (`CAST_LADDER`).
+Expect a delay of a few seconds and no seeking. Design: [`plans/2026-12-18-cast-mirroring-design.md`](plans/2026-12-18-cast-mirroring-design.md). Design: [`plans/2026-12-18-android-tv-design.md`](plans/2026-12-18-android-tv-design.md).
 
 ## Play on TV
 
