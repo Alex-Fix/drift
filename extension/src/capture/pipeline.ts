@@ -2,7 +2,8 @@
 // tab-capture fallback (offscreen/offscreen.ts). Video frames go through WebCodecs; audio through a 44.1 kHz
 // AudioContext so the browser resamples; output is `video`/`audio` notifications plus periodic stats.
 import type { CaptureStats, StatsMessage } from "../messages";
-import type { Notification, VideoConfigMessage } from "../protocol";
+import type { AudioFormat, Notification, VideoConfigMessage } from "../protocol";
+import { AAC_CONFIG, chunkBytes } from "./aac";
 import { MediaClock } from "./clock";
 import type { Box } from "./crop";
 import { describe, encoderConfig, stepDown, type Choice } from "./ladder";
@@ -21,6 +22,8 @@ export interface PipelineOptions {
   choice: Choice;
   video: MediaStreamTrack;
   audio: MediaStreamTrack | undefined;
+  /** `aac` for Cast receivers (the browser must be able to encode it: see `aacSupported`). */
+  audioFormat: AudioFormat["format"];
   send: (message: Notification | StatsMessage) => void;
   /** Per frame: a crop box, `undefined` for the whole frame, `null` to skip the frame (video off screen). */
   crop?: (frame: { width: number; height: number }) => Box | null | undefined;
@@ -128,7 +131,7 @@ export class Pipeline {
       }
       const fps = choice.config.framerate ?? undefined;
       if (decision !== "encode") {
-        choice = { rung: choice.rung, config: encoderConfig({ ...decision.reconfigure, fps }, choice.rung) };
+        choice = { ...choice, config: encoderConfig({ ...decision.reconfigure, fps }, choice.rung) };
         encoder.configure(choice.config);
         lastKeyframe = -Infinity; // a new configuration starts with a keyframe
         this.stats.quality = describe(choice);
@@ -136,7 +139,7 @@ export class Pipeline {
       if (this.monitor.due(performance.now())) this.stepDownWanted = true;
       if (this.stepDownWanted) {
         this.stepDownWanted = false;
-        const lower = await stepDown({ ...size, fps }, choice.rung);
+        const lower = await stepDown({ ...size, fps }, choice.rung, undefined, choice.ladder);
         if (lower !== undefined) {
           choice = lower;
           encoder.configure(choice.config);
@@ -203,7 +206,7 @@ export class Pipeline {
   }
 
   private async runAudio(track: MediaStreamTrack): Promise<void> {
-    // The browser resamples to 44.1 kHz stereo for us: the only audio format the host takes.
+    // The browser resamples to 44.1 kHz stereo for us: the only sample rate the host takes.
     const context = new AudioContext({ sampleRate: AUDIO_SAMPLE_RATE });
     const source = context.createMediaStreamSource(new MediaStream([track]));
     const destination = context.createMediaStreamDestination();
@@ -220,6 +223,7 @@ export class Pipeline {
     this.stats.audio = "on";
     const reader = new MediaStreamTrackProcessor<AudioData>({ track: output }).readable.getReader();
     this.cleanups.push(() => void reader.cancel());
+    const encoder = this.options.audioFormat === "aac" ? this.aacEncoder() : undefined;
     let batch: Uint8Array[] = [];
     let frames = 0;
     let batchTs = 0;
@@ -230,6 +234,11 @@ export class Pipeline {
         data.close();
         this.stats.audio = "unavailable";
         return;
+      }
+      if (encoder !== undefined) {
+        if (encoder.encodeQueueSize < MAX_ENCODE_QUEUE * 10) encoder.encode(data);
+        data.close();
+        continue;
       }
       const planes = Array.from({ length: Math.min(2, data.numberOfChannels) }, (_, plane) => {
         const samples = new Float32Array(data.numberOfFrames);
@@ -248,6 +257,31 @@ export class Pipeline {
         frames = 0;
       }
     }
+  }
+
+  /** Encodes audio to raw AAC frames and posts each as an `audio` notification. */
+  private aacEncoder(): AudioEncoder {
+    const encoder = new AudioEncoder({
+      output: (chunk) => {
+        const started = performance.now();
+        this.post({
+          type: "audio",
+          session: this.options.session,
+          ts: this.clock.map("audio", chunk.timestamp),
+          data: base64(chunkBytes(chunk)),
+        });
+        this.measure(performance.now() - started);
+      },
+      error: (e) => {
+        console.warn("drift: AAC encoding failed", e);
+        this.stats.audio = "unavailable";
+      },
+    });
+    encoder.configure(AAC_CONFIG);
+    this.cleanups.push(() => {
+      if (encoder.state !== "closed") encoder.close();
+    });
+    return encoder;
   }
 
   private watchLongTasks(): void {

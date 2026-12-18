@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chooseVideoConfig, encoderConfig, fit, LADDER, type Rung } from "../src/capture/ladder";
+import { CAST_LADDER, chooseVideoConfig, encoderConfig, fit, LADDER, stepDown, type Rung } from "../src/capture/ladder";
 
 const [hevc4k, , h264p1080, , h264p720p30] = LADDER as [Rung, Rung, Rung, Rung, Rung];
 
@@ -57,5 +57,25 @@ describe("chooseVideoConfig", () => {
 
   it("gives up when nothing is supported", async () => {
     expect(await chooseVideoConfig(source, () => Promise.resolve(false))).toBeUndefined();
+  });
+});
+
+describe("the Cast ladder", () => {
+  it("offers H.264 only, never above 1080p30", () => {
+    expect(CAST_LADDER.every((r) => r.codec === "h264" && r.fps <= 30 && r.maxHeight <= 1080)).toBe(true);
+  });
+
+  it("is used for the choice and kept when stepping down", async () => {
+    const source = { width: 3840, height: 2160, fps: 60 };
+    const yes = (): Promise<boolean> => Promise.resolve(true);
+    const first = await chooseVideoConfig(source, yes, CAST_LADDER);
+    if (first === undefined) throw new Error("no choice");
+    expect(first.rung.codecString).toBe("avc1.640028");
+    expect(first.config.width).toBe(1920);
+    const lower = await stepDown(source, first.rung, yes, first.ladder);
+    if (lower === undefined) throw new Error("no lower rung");
+    expect(lower.rung.codecString).toBe("avc1.64001F");
+    expect(lower.ladder).toBe(CAST_LADDER);
+    expect(await stepDown(source, lower.rung, yes, lower.ladder)).toBeUndefined();
   });
 });

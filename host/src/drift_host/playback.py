@@ -89,7 +89,7 @@ class Playback(Protocol):
 
     async def start(self) -> None: ...
 
-    async def load(self, url: str, media_type: MediaType, position: float = 0.0) -> None: ...
+    async def load(self, url: str, media_type: MediaType, position: float = 0.0, *, live: bool = False) -> None: ...
 
     async def replay(self, position: float = 0.0) -> None: ...
 
@@ -187,7 +187,7 @@ class PlaybackSession:
         self._stream_id = stream_id
         log.info("playback session started")
 
-    async def load(self, url: str, media_type: MediaType, position: float = 0.0) -> None:
+    async def load(self, url: str, media_type: MediaType, position: float = 0.0, *, live: bool = False) -> None:
         """Queue `url` on the receiver and play it from `position` seconds."""
         item = _uuid()
         self._item = item

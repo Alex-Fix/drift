@@ -1,5 +1,5 @@
 // "Send to TV" decisions, free of Chrome APIs so they're unit-tested: stream or mirror, and when to fall back.
-import type { StreamInfo } from "../messages";
+import type { MirrorAudio, StreamInfo } from "../messages";
 import type { MediaType, StreamStatusEvent } from "../protocol";
 
 export type Mode = { mode: "stream"; url: string; mediaType: MediaType } | { mode: "mirror" };
@@ -53,4 +53,16 @@ export function seekTarget(info: StreamInfo, delta: number): number | undefined 
 
 export function toggleAction(info: StreamInfo): "pause" | "resume" {
   return info.state === "playing" || info.state === "loading" ? "pause" : "resume";
+}
+
+/** Google Cast receivers (Chromecast, Android TV) have ids `cast:<uuid>`; mirroring to them goes through HLS. */
+export function isCast(device: string): boolean {
+  return device.startsWith("cast:");
+}
+
+/** The sound to send: AirPlay takes PCM; Cast takes AAC only (none if the browser can't encode it). */
+export function audioFor(device: string, hasSound: boolean, canEncodeAac: boolean): MirrorAudio {
+  if (!hasSound) return "none";
+  if (!isCast(device)) return "pcm_s16";
+  return canEncodeAac ? "aac" : "none";
 }

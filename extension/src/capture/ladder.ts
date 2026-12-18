@@ -20,6 +20,15 @@ export const LADDER: readonly Rung[] = [
   { codec: "h264", codecString: "avc1.64001F", maxWidth: 1280, maxHeight: 720, fps: 30, bitrate: 4_000_000 },
 ];
 
+/**
+ * For Cast receivers: H.264 only (many Chromecasts can't play HEVC) and at most 1080p30, High level 4.0 (the
+ * first-generation limit; later models take more, but a live HLS stream is easier on the receiver with less).
+ */
+export const CAST_LADDER: readonly Rung[] = [
+  { codec: "h264", codecString: "avc1.640028", maxWidth: 1920, maxHeight: 1080, fps: 30, bitrate: 8_000_000 },
+  { codec: "h264", codecString: "avc1.64001F", maxWidth: 1280, maxHeight: 720, fps: 30, bitrate: 4_000_000 },
+];
+
 const MIN_BITRATE = 1_000_000;
 
 export interface Source {
@@ -31,6 +40,8 @@ export interface Source {
 export interface Choice {
   rung: Rung;
   config: VideoEncoderConfig;
+  /** The ladder the rung came from: a step-down continues down the same one. */
+  ladder: readonly Rung[];
 }
 
 /** Scale `source` down (never up) to fit the rung, keeping its aspect ratio; even sizes, at least 16. */
@@ -74,7 +85,9 @@ export async function stepDown(
   isSupported: (config: VideoEncoderConfig) => Promise<boolean> = encoderSupports,
   ladder: readonly Rung[] = LADDER,
 ): Promise<Choice | undefined> {
-  return chooseVideoConfig(source, isSupported, ladder.slice(ladder.indexOf(current) + 1));
+  const lower = ladder.slice(ladder.indexOf(current) + 1);
+  const choice = await chooseVideoConfig(source, isSupported, lower);
+  return choice && { ...choice, ladder };
 }
 
 export function describe(choice: Choice): string {
@@ -89,7 +102,7 @@ export async function chooseVideoConfig(
 ): Promise<Choice | undefined> {
   for (const rung of ladder) {
     const config = encoderConfig(source, rung);
-    if (await isSupported(config)) return { rung, config };
+    if (await isSupported(config)) return { rung, config, ladder };
   }
   return undefined;
 }

@@ -1,6 +1,6 @@
 // Messages inside the extension (popup ⇄ background ⇄ content script). The host protocol is in protocol.ts.
 import type { Placement } from "./capture/crop";
-import type { MediaType, Request, StreamAction, StreamState, VideoCodec } from "./protocol";
+import type { AudioFormat, MediaType, Request, StreamAction, StreamState, VideoCodec } from "./protocol";
 
 /** Popup → background. `send` streams or mirrors the video, whichever works (`background/cast.ts`). */
 export type PopupCall =
@@ -57,15 +57,18 @@ export interface CaptureStats {
   stepDowns: number; // times the quality was lowered mid-stream
 }
 
+/** The sound a session sends: what the receiver takes (`aac` for Cast, `pcm_s16` for AirPlay), or none. */
+export type MirrorAudio = AudioFormat["format"] | "none";
+
 /** Background → content script (chrome.tabs.sendMessage). */
 export type CaptureCommand =
-  | { kind: "drift-capture"; action: "prepare"; index: number }
-  | { kind: "drift-capture"; action: "start"; session: string }
+  | { kind: "drift-capture"; action: "prepare"; index: number; cast: boolean }
+  | { kind: "drift-capture"; action: "start"; session: string; audioFormat: MirrorAudio }
   | { kind: "drift-capture"; action: "track" } // fallback: only report where the video is on screen
   | { kind: "drift-capture"; action: "stop" };
 
 export type PrepareResult =
-  | { ok: true; audio: boolean; codec: VideoCodec; width: number; height: number; fps: number }
+  | { ok: true; audio: boolean; aac: boolean; codec: VideoCodec; width: number; height: number; fps: number }
   | { ok: false; error: "no_video" | "drm" | "encoder_unavailable" }
   /** captureStream() refused (cross-origin media): the tab-capture fallback can crop to `placement`. */
   | { ok: false; error: "capture_failed"; placement: Placement | null };
@@ -78,7 +81,16 @@ export interface PlacementMessage {
 
 /** Background → offscreen document (tab-capture fallback). */
 export type OffscreenCommand =
-  | { target: "offscreen"; action: "start"; streamId: string; session: string; placement: Placement | null }
+  | {
+      target: "offscreen";
+      action: "start";
+      streamId: string;
+      session: string;
+      placement: Placement | null;
+      audioFormat: MirrorAudio;
+      cast: boolean;
+    }
+  | { target: "offscreen"; action: "probe-aac" }
   | { target: "offscreen"; action: "placement"; placement: Placement | null }
   | { target: "offscreen"; action: "stop" };
 

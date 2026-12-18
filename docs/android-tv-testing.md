@@ -1,7 +1,6 @@
 # Testing Android TV / Chromecast support (preview)
 
-Thank you for testing. drift can now send plain MP4 and HLS videos to Android TV, Google TV and Chromecast. It
-doesn't mirror to them, and it doesn't pair. The TV and the computer must be on the same network (Wi-Fi without
+Thank you for testing. drift can now send plain MP4 and HLS videos to Android TV, Google TV and Chromecast, and mirror the page to them. It doesn't pair. The TV and the computer must be on the same network (Wi-Fi without
 "client isolation"), and the TV's "Chromecast built-in" must be on (it is by default).
 
 ## Set up
@@ -21,7 +20,7 @@ doesn't mirror to them, and it doesn't pair. The TV and the computer must be on 
    most want to know; "it didn't follow" is a useful answer.)
 5. Let the video play to the end, then press play: does it start again?
 6. **Bring back**: does the page continue where the TV was?
-7. A video that needs mirroring (YouTube, a blob player): the popup should say the TV can't take it.
+7. A video that needs mirroring (YouTube, a blob player): it should mirror. Expect a delay of a few seconds before the picture appears and then about 4–8 s behind the page. Check picture, **sound** (in sync?), and what happens when you press pause on the TV's remote. Does a 1080p video look fine, and does it stay smooth for a few minutes? Try a video with a direct address that your TV refuses: does it fall back to mirroring?
 8. Try an AirPlay TV or the same TV twice in a row if you have one: does the second send work right away?
 
 ## Report

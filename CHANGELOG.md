@@ -14,8 +14,14 @@ it on a real device ([docs/android-tv-testing.md](docs/android-tv-testing.md)).
 - **macOS installer for Intel Macs** (`drift-host-<version>-macos-x86_64.pkg`), built and install-tested on GitHub's
   Intel runner next to the Apple Silicon one. It bundles cryptography 48.x, the last release with Intel wheels.
 - **Android TV, Chromecast and Google TV (preview).** drift finds Google Cast receivers next to AirPlay TVs and plays
-  plain MP4 and HLS videos on them (Play on TV: pause, seek, ±10 s, position and length). No pairing needed. No
-  mirroring to Cast: a video that needs it is shown as unsupported. See [docs/android-tv-testing.md](docs/android-tv-testing.md).
+  plain MP4 and HLS videos on them (Play on TV: pause, seek, ±10 s, position and length). No pairing needed. See
+  [docs/android-tv-testing.md](docs/android-tv-testing.md).
+- **Mirroring to Android TV, Chromecast and Google TV (preview).** Pages whose video has no plain address, and videos
+  the TV refuses, are mirrored through a live HLS stream that drift-host serves to the TV only. The delay is a few
+  seconds and there is no seeking. The extension encodes H.264 (at most 1080p30) and AAC for these TVs; where the
+  browser can't encode AAC there is no sound. The mirroring fallback now also covers Cast TVs. Protocol: `mirror_start`
+  accepts `audio.format: "aac"` (additive, no version change). See
+  [docs/plans/2026-12-18-cast-mirroring-design.md](docs/plans/2026-12-18-cast-mirroring-design.md).
 
 ## [1.0.0] — 2026-12-05
 

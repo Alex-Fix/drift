@@ -33,9 +33,12 @@ export type StreamState = "loading" | "playing" | "paused" | "ended" | "stopped"
 export type StreamAction = "pause" | "resume" | "seek";
 export type VideoCodec = "h264" | "hevc";
 
-/** Interleaved s16le stereo at 44.1 kHz: the only audio the host takes (it wraps it as uncompressed ALAC). */
+/**
+ * What the `audio` notifications carry, always 44.1 kHz stereo. `pcm_s16`: interleaved s16le, which the host wraps as
+ * uncompressed ALAC (AirPlay). `aac`: raw AAC-LC frames, one per notification, for Cast receivers (they play HLS).
+ */
 export interface AudioFormat {
-  format: "pcm_s16";
+  format: "pcm_s16" | "aac";
   rate: 44100;
   channels: 2;
 }
@@ -163,7 +166,7 @@ const MESSAGES: Record<string, [Kind, Fields]> = {
         {
           kind: "obj",
           fields: {
-            format: [{ kind: "oneOf", values: ["pcm_s16"] }, true],
+            format: [{ kind: "oneOf", values: ["pcm_s16", "aac"] }, true],
             rate: [{ kind: "num", min: 44100, max: 44100, integer: true }, true],
             channels: [{ kind: "num", min: 2, max: 2, integer: true }, true],
           },

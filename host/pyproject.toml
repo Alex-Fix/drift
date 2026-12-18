@@ -31,7 +31,9 @@ build = [
     "pyinstaller>=6.22.3",
 ]
 dev = [
+    "av>=19.1.0",
     "mypy>=1.15",
+    "numpy>=2.5.5",
     "pytest>=8.3",
     "pytest-asyncio>=0.25",
     "ruff>=0.11",
