@@ -5,6 +5,11 @@ All notable changes to drift. The extension and the host share one version
 
 ## [Unreleased]
 
+## [1.1.0-beta.1] — 2026-12-18
+
+A beta for testers. Android TV and Chromecast support has only been tested against a fake receiver so far: please try
+it on a real device ([docs/android-tv-testing.md](docs/android-tv-testing.md)).
+
 ### Added
 - **macOS installer for Intel Macs** (`drift-host-<version>-macos-x86_64.pkg`), built and install-tested on GitHub's
   Intel runner next to the Apple Silicon one. It bundles cryptography 48.x, the last release with Intel wheels.

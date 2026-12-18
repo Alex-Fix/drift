@@ -43,7 +43,8 @@ workflow can't: try it on a real TV, publish, and submit to the Chrome Web Store
          files and registrations.
    - [ ] `uninstall.sh` (macOS) leaves nothing behind.
 4. **Publish.**
-   - [ ] Publish the draft GitHub Release (it's marked pre-release for `-rc` versions).
+   - [ ] Publish the draft GitHub Release (it's marked pre-release for `-alpha`, `-beta` and `-rc` versions). It also
+         carries `drift-extension-X.Y.Z-unpacked.zip` for testers; the store upload is `drift-extension-X.Y.Z.zip`.
    - [ ] PyPI: published by the workflow when `PYPI_PUBLISH` is on.
    - [ ] Chrome Web Store: upload `drift-extension-X.Y.Z.zip` and submit for review. Update the listing if
          `docs/store/` changed (re-render with `scripts/render-store-assets.sh`).
