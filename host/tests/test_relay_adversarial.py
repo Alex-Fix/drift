@@ -125,9 +125,7 @@ async def test_a_client_that_never_reads_a_big_body_does_not_pin_a_slot_forever(
     _, writer = await asyncio.open_connection("127.0.0.1", relay.port)
     writer.write(get(path_of(relay, "seg-8.m4s")).encode())
     await writer.drain()
-    await asyncio.sleep(0.2)
-    assert relay._connections == 1  # stuck writing to a reader that never reads
-    await asyncio.sleep(0.5)
+    await asyncio.sleep(0.8)  # past the overall limit (socket buffers differ: Windows may take it all at once)
     assert relay._connections == 0
     writer.close()
 
