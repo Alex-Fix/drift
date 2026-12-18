@@ -2,7 +2,7 @@
 
 <h1 align="center">drift</h1>
 
-<p align="center">Send the video you're watching in your browser to your AirPlay TV.<br>
+<p align="center">Send the video you're watching in your browser to your AirPlay TV, Chromecast or Android TV.<br>
 Chrome, Edge, Brave and other Chromium browsers · macOS, Windows and Linux</p>
 
 ![drift's popup: pick a TV and a video on the page, then Send to TV](docs/store/screenshot-1-send.png)
@@ -59,6 +59,7 @@ After one session ends, a TV can take up to 20 seconds before it accepts the nex
 | | |
 |---|---|
 | **TVs** | AirPlay 2 TVs that pair with a PIN. Tested on a Samsung (UCU7000 / UE55CU7100). |
+| **Android TV, Chromecast, Google TV** | *Preview.* Plain MP4 and HLS videos only ("Play on TV"), no pairing and no mirroring. Not yet tested on real devices: [how to test it](docs/android-tv-testing.md). |
 | **Macs** | Apple Silicon. Intel Macs aren't supported by the installer (a library drift needs no longer supports them); developers can run drift-host from source. |
 | **Not supported** | Apple TV, Macs and other receivers that require Apple's FairPlay (shown as "can't mirror"). |
 | **Never sent** | Videos protected by DRM (Netflix, Disney+ and similar). |

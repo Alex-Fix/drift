@@ -12,6 +12,16 @@ Designs and live findings: [`plans/2026-11-12-airplay-mirroring-design.md`](plan
 (mirroring), [`plans/2026-11-14-play-on-tv-design.md`](plans/2026-11-14-play-on-tv-design.md) (Play on TV, popup,
 page remote); messages between the extension and the host: [`protocol.md`](protocol.md).
 
+## Receivers: AirPlay and Google Cast
+
+The host talks to two kinds of receiver, told apart by device id (`receivers.py`): AirPlay through pyatv
+(`airplay.py`), and Google Cast (Chromecast, Android TV, Google TV) through pychromecast (`cast.py`). Both give
+`streaming.py` the same `playback.Playback` surface (start, load, pause, resume, seek, info, stop, ended), so the
+Play on TV session logic (status polling, 8 s start deadline, replay after the end) is shared. A Cast receiver is
+reported with `mirror: false` and `paired: true`: it only plays an address it can fetch itself (the Default Media
+Receiver), so the extension offers Play on TV for MP4/HLS addresses, never mirrors to it, and doesn't fall back to
+mirroring when it refuses a video. Design: [`plans/2026-12-18-android-tv-design.md`](plans/2026-12-18-android-tv-design.md).
+
 ## Play on TV
 
 ```

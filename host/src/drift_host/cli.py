@@ -18,6 +18,7 @@ import platformdirs
 
 from drift_host import __version__, install
 from drift_host.airplay import PyatvReceivers
+from drift_host.receivers import AllReceivers
 
 APP = "drift"
 
@@ -152,23 +153,30 @@ def _serve() -> int:
         filename=log_dir / "host.log", level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s"
     )
     stdin, stdout = messaging.binary_stdio()
-    asyncio.run(app.serve(PyatvReceivers(credentials_path()), stdin, stdout))
+    asyncio.run(app.serve(AllReceivers(PyatvReceivers(credentials_path())), stdin, stdout))
     return 0
 
 
 def _check() -> int:
-    """Import every module drift-host and pyatv can load (much of it lazily: scanning, pairing, mirroring) and start an
-    SRP session, so a packaged build missing a module fails here instead of in front of a TV."""
+    """Import every module drift-host, pyatv and pychromecast can load (much of it lazily: scanning, pairing,
+    mirroring) and start an SRP session, so a packaged build missing a module fails here instead of in front of a TV."""
     import importlib
     import pkgutil
 
+    import casttube  # type: ignore[import-untyped]
     import pyatv
+    import pychromecast
 
     import drift_host
 
     failed = []
     count = 0
-    for package, prefix in ((drift_host, "drift_host."), (pyatv, "pyatv.")):
+    for package, prefix in (
+        (drift_host, "drift_host."),
+        (pyatv, "pyatv."),
+        (pychromecast, "pychromecast."),
+        (casttube, "casttube."),
+    ):
         for module in pkgutil.walk_packages(package.__path__, prefix):
             if module.name.startswith("pyatv.scripts"):  # pyatv's own command-line tools: not used
                 continue
@@ -194,7 +202,7 @@ def credentials_path() -> Path:
 
 
 async def _scan(listen: float) -> int:
-    receivers = PyatvReceivers(credentials_path())
+    receivers = AllReceivers(PyatvReceivers(credentials_path()))
     devices = await receivers.scan(listen)
     for device in devices:
         print(f"{device.id}\t{device.name}\t{device.model or ''}")

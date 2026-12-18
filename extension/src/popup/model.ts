@@ -53,7 +53,8 @@ export function pickReceiver(devices: readonly DeviceInfo[], remembered: string 
 
 const EXPLANATIONS: Record<string, string> = {
   // host
-  mirror_unsupported: "This receiver can't mirror from drift (it needs Apple's FairPlay).",
+  mirror_unsupported:
+    "This receiver can't mirror from drift (AirPlay TVs that need Apple's FairPlay; Chromecast and Android TV only play video addresses).",
   mirror_failed: "The receiver refused to mirror. Check that AirPlay is on and try again.",
   device_unreachable:
     "Couldn't reach the receiver. If you just stopped mirroring, it needs up to 20 seconds; otherwise check it's on.",

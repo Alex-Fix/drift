@@ -18,6 +18,7 @@ if TYPE_CHECKING:
 
     from drift_host.mirror.pyatv_control import PyatvControl
     from drift_host.mirror.session import Control
+    from drift_host.playback import Playback, State
 
 
 @dataclass(frozen=True)
@@ -43,6 +44,8 @@ class Receivers(Protocol):
     async def open_mirror(self, device: str) -> Control: ...
 
     async def open_playback(self, device: str) -> Control: ...
+
+    async def open_stream(self, device: str, on_state: Callable[[State], None]) -> Playback: ...
 
     async def close(self) -> None: ...
 
@@ -112,6 +115,12 @@ class PyatvReceivers:
 
         with _receiver_errors():
             return await PyatvControl.connect(config)
+
+    async def open_stream(self, device: str, on_state: Callable[[State], None]) -> Playback:
+        """An AirPlay URL-playback session (not yet started) with a receiver found by the last scan."""
+        from drift_host.playback import PlaybackSession
+
+        return PlaybackSession(await self.open_playback(device), on_state=on_state)
 
     async def pair(self, device: str, read_pin: Callable[[], Awaitable[str]]) -> None:
         """Pair with a receiver found by the last scan; the receiver shows a PIN that `read_pin` returns."""

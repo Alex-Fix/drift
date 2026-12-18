@@ -15,7 +15,7 @@ from typing import Literal
 
 from drift_host import retry
 from drift_host.airplay import Receivers
-from drift_host.playback import MediaType, PlaybackError, PlaybackInfo, PlaybackSession, State
+from drift_host.playback import MediaType, Playback, PlaybackError, PlaybackInfo, State
 from drift_host.protocol import ProtocolError
 
 log = logging.getLogger(__name__)
@@ -30,7 +30,7 @@ type Action = Literal["pause", "resume", "seek"]
 @dataclass
 class _Active:
     id: str
-    session: PlaybackSession
+    session: Playback
     state: State = "loading"
     info: PlaybackInfo | None = None
     playing: asyncio.Event = field(default_factory=asyncio.Event)
@@ -70,9 +70,8 @@ class Streaming:
         return active.id
 
     async def _connect(self, device: str) -> _Active:
-        control = await self._receivers.open_playback(device)
         active: _Active  # bound below; the receiver reports no state before load()
-        session = PlaybackSession(control, on_state=lambda state: self._on_state(active, state))
+        session = await self._receivers.open_stream(device, lambda state: self._on_state(active, state))
         active = _Active(secrets.token_hex(16), session)
         try:
             await session.start()

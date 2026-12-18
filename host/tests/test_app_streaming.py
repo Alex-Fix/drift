@@ -305,9 +305,10 @@ async def test_a_replay_the_receiver_doesnt_take_shows_ended_again(monkeypatch: 
     import functools
 
     from drift_host import playback
+    from tests import test_app
 
     quick = playback.Timings(reply=0.2, teardown=0.1, replay=0.05)
-    monkeypatch.setattr(streaming, "PlaybackSession", functools.partial(playback.PlaybackSession, timings=quick))
+    monkeypatch.setattr(test_app, "PlaybackSession", functools.partial(playback.PlaybackSession, timings=quick))
     async with FakeTV(answer_teardown=True) as tv:
         h = Harness(tv)
         session = await start(h)
