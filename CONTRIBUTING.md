@@ -66,6 +66,12 @@ Packaging, on your own system: `scripts/build-host.sh`, then
   sentences.
 - New features start with a short design in `docs/plans/` (see the existing ones for the shape).
 
+## Working with Claude Code
+
+The repo carries its own Claude Code skills (`.claude/skills/`) and agents (`.claude/agents/`: `team-lead`, `developer`,
+`tester`, `code-reviewer`). Start a multi-step change with `team-lead`, and have `code-reviewer` look at the diff before
+you open a PR. They follow the rules in `CLAUDE.md`; you stay responsible for what you commit.
+
 ## Releases
 
 See [docs/release.md](docs/release.md).
