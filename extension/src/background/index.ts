@@ -7,6 +7,7 @@ import {
   type MirrorInfo,
   type OffscreenCommand,
   type OffscreenStarted,
+  type MirrorAudio,
   type OverlayRequest,
   type OverlayCommand,
   type OverlayMode,
@@ -18,7 +19,7 @@ import {
 } from "../messages";
 import type { Placement } from "../capture/crop";
 import type { HostEvent, StreamAction, StreamStatusEvent } from "../protocol";
-import { chooseMode, fallsBack, fallsBackOnError, seekTarget, toggleAction } from "./cast";
+import { audioFor, chooseMode, isCast, fallsBack, fallsBackOnError, seekTarget, toggleAction } from "./cast";
 import { Meter, base64Bytes } from "./meter";
 import { parseOverlayAction } from "./overlay";
 import { MirrorSessions } from "./mirror";
@@ -33,7 +34,7 @@ const mediaPorts = new Map<number, chrome.runtime.Port>(); // tab → its conten
 const OFFSCREEN_URL = "offscreen.html";
 let offscreenTab: number | undefined; // the tab the offscreen document is capturing (one fallback at a time)
 let offscreenPort: chrome.runtime.Port | undefined;
-const AUDIO = { format: "pcm_s16", rate: 44100, channels: 2 } as const;
+const AUDIO = { rate: 44100, channels: 2 } as const;
 const hostDropped = new Map<string, number>(); // session → frames the host had dropped at its last status
 const meters = new Map<number, Meter>(); // tab → video bytes sent per second (Stats for nerds)
 const overlays = new Map<number, number>(); // tab → frame showing the page remote
@@ -373,20 +374,26 @@ async function startMirror(
 ): Promise<MirrorInfo> {
   if (sessions.session(tabId) !== undefined) await stopMirror(tabId, "replaced");
   await chrome.scripting.executeScript({ target: { tabId, frameIds: [frameId] }, files: ["capture.js"] });
-  const prepared = await toFrame<PrepareResult>(tabId, frameId, { kind: "drift-capture", action: "prepare", index });
+  const prepared = await toFrame<PrepareResult>(tabId, frameId, {
+    kind: "drift-capture",
+    action: "prepare",
+    index,
+    cast: isCast(device),
+  });
   if (!prepared.ok) {
     if (prepared.error === "capture_failed") {
       return startTabCapture(tabId, frameId, index, device, prepared.placement, extra);
     }
     throw new Error(prepared.error);
   }
-  const session = await mirrorStart(device, prepared.audio);
+  const audio = audioFor(device, prepared.audio, prepared.aac);
+  const session = await mirrorStart(device, audio);
   sessions.bind(tabId, session);
   frames.set(tabId, frameId);
   const { codec, width, height, fps } = prepared;
   const info: MirrorInfo = { kind: "mirror", ...extra, session, device, mode: "page", codec, width, height, fps };
   infos.set(tabId, info);
-  await toFrame(tabId, frameId, { kind: "drift-capture", action: "start", session });
+  await toFrame(tabId, frameId, { kind: "drift-capture", action: "start", session, audioFormat: audio });
   await showOverlay(tabId, frameId, index, "mirror", device);
   return info;
 }
@@ -401,7 +408,10 @@ async function startTabCapture(
   extra: Pick<MirrorInfo, "fellBack" | "title">,
 ): Promise<MirrorInfo> {
   if (offscreenTab !== undefined) await stopMirror(offscreenTab, "replaced");
-  const session = await mirrorStart(device, true); // tab capture always has a sound track
+  // Tab capture always has a sound track; Cast takes it only as AAC, which this browser may not encode.
+  const aac = isCast(device) ? await toOffscreenProbe() : false;
+  const audio = audioFor(device, true, aac);
+  const session = await mirrorStart(device, audio);
   sessions.bind(tabId, session);
   frames.set(tabId, frameId);
   offscreenTab = tabId;
@@ -415,6 +425,8 @@ async function startTabCapture(
       streamId,
       session,
       placement,
+      audioFormat: audio,
+      cast: isCast(device),
     });
     if (!started.ok) throw new Error(started.error);
     const { codec, width, height, fps } = started;
@@ -429,9 +441,14 @@ async function startTabCapture(
   }
 }
 
-async function mirrorStart(device: string, audio: boolean): Promise<string> {
+async function toOffscreenProbe(): Promise<boolean> {
+  await ensureOffscreen();
+  return toOffscreen<boolean>({ target: "offscreen", action: "probe-aac" });
+}
+
+async function mirrorStart(device: string, audio: MirrorAudio): Promise<string> {
   const response = await client.request(
-    { type: "mirror_start", device, ...(audio ? { audio: AUDIO } : {}) },
+    { type: "mirror_start", device, ...(audio === "none" ? {} : { audio: { ...AUDIO, format: audio } }) },
     START_TIMEOUT_MS,
   );
   if (response.type === "error") throw new Error(response.code);

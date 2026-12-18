@@ -49,6 +49,9 @@ class AllReceivers:
             return self._cast.open_stream(device, on_state)
         return await self._airplay.open_stream(device, on_state)
 
+    def receiver_address(self, device: str) -> str:
+        return self._cast.address(device)
+
     async def close(self) -> None:
         await self._cast.close()
         await self._airplay.close()
