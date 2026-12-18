@@ -159,7 +159,7 @@ def fragment(
         )
 
     def moof(offsets: list[int]) -> bytes:
-        mfhd = full_box(b"mfhd", 0, 0, struct.pack(">I", sequence))
+        mfhd = full_box(b"mfhd", 0, 0, struct.pack(">I", sequence + 1))  # numbers start at 1
         trafs = []
         for (track, start, entries, _), offset in zip(tracks, offsets, strict=True):
             tfhd = full_box(b"tfhd", 0, 0x020000, struct.pack(">I", track))  # default-base-is-moof

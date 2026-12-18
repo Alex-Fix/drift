@@ -11,6 +11,7 @@ import binascii
 import contextlib
 import logging
 import secrets
+import struct
 from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -29,6 +30,8 @@ LIVE_AFTER = 2  # segments ready before the receiver is told to play (a live pla
 GO_LIVE_TIMEOUT = 20.0  # seconds to the first segments (the browser sends a keyframe at least every few seconds)
 PLAY_TIMEOUT = 15.0  # seconds from the load until the receiver must be playing
 AAC_44100_STEREO = fmp4.AacConfig(bytes([0x12, 0x10]), 44100, 2)  # AudioSpecificConfig: AAC-LC, 44.1 kHz, 2 channels
+MAX_FRAME_TICKS = 5 * fmp4.VIDEO_TIMESCALE  # longest a frame may last
+MAX_SEGMENT_TICKS = 12 * fmp4.VIDEO_TIMESCALE  # a segment without a keyframe this long is dropped
 MAX_PENDING_AUDIO = 400  # AAC frames (~9 s) waiting for their segment
 
 
@@ -66,6 +69,10 @@ class Segmenter:
         done: list[Segment] = []
         if config is not None and config != self.config:
             if self.config is not None:
+                if self._pending is not None:  # its last frame, shown for one frame time
+                    pdata, _, pkey = self._pending
+                    self._segment.append(fmp4.VideoSample(pdata, MAX_FRAME_TICKS // 150, pkey))
+                    self._segment_ticks += MAX_FRAME_TICKS // 150
                 done += self._flush()  # the old setup's last segment, before the new init
             self.config = config
             self.epoch += 1
@@ -78,8 +85,12 @@ class Segmenter:
         t = max(0, (ts - self._first_ts) * fmp4.VIDEO_TIMESCALE // 1_000_000)
         if self._pending is not None:
             pdata, pt, pkey = self._pending
-            self._segment.append(fmp4.VideoSample(pdata, max(1, t - pt), pkey))
-            self._segment_ticks += max(1, t - pt)
+            duration = min(max(1, t - pt), MAX_FRAME_TICKS)  # a gap in the capture clock isn't a long frame
+            self._segment.append(fmp4.VideoSample(pdata, duration, pkey))
+            self._segment_ticks += duration
+            if self._segment_ticks > MAX_SEGMENT_TICKS and not key:
+                self._segment, self._segment_ticks, self._pending = [], 0, None  # no keyframe for too long: start over
+                return inits, done
         if key and self._segment and self._segment_ticks >= SEGMENT_SECONDS * fmp4.VIDEO_TIMESCALE:
             done += self._flush(next_start=t)
         if not self._segment:
@@ -139,14 +150,23 @@ class CastMirroring:
         self._receivers = receivers
         self._emit = emit
         self._active: _Active | None = None
+        self._lock = asyncio.Lock()  # start, stop and close never overlap
 
     async def start(self, device: str, *, audio: bool) -> str:
         """Start mirroring to the Cast receiver `device` (replacing any session); returns the session id."""
+        async with self._lock:
+            return await self._start(device, audio=audio)
+
+    async def _start(self, device: str, *, audio: bool) -> str:
+        address = self._receivers.receiver_address(device)
+        try:
+            bind = local_address_facing(address)
+        except OSError as e:  # e.g. an IPv6 address: the relay is IPv4 only
+            raise ProtocolError("device_unreachable") from e
         if self._active is not None:
             await self._end(self._active, reason=None)
-        address = self._receivers.receiver_address(device)
         stream = LiveStream()
-        relay = Relay(stream, local_address_facing(address), address)
+        relay = Relay(stream, bind, address)
         active: _Active  # bound below; the receiver reports no state before the load
         playback = await self._receivers.open_stream(device, lambda state: self._on_state(active, state))
         active = _Active(secrets.token_hex(16), playback, relay, stream, Segmenter(audio))
@@ -166,11 +186,13 @@ class CastMirroring:
         return active.id
 
     async def stop(self, session_id: str) -> None:
-        await self._end(self._current(session_id), reason=None)
+        async with self._lock:
+            await self._end(self._current(session_id), reason=None)
 
     async def close(self) -> None:
-        if self._active is not None:
-            await self._end(self._active, reason=None)
+        async with self._lock:
+            if self._active is not None:
+                await self._end(self._active, reason=None)
 
     def owns(self, session_id: str) -> bool:
         return self._active is not None and self._active.id == session_id and not self._active.stopping
@@ -186,7 +208,7 @@ class CastMirroring:
                 return
             config = _config(message.get("config"))
             inits, segments = active.segmenter.video(data, ts, cast(bool, message["key"]), config)
-        except (ValueError, binascii.Error):
+        except (ValueError, binascii.Error, struct.error):
             active.dropped += 1
             return
         for epoch, init in inits:
@@ -245,10 +267,12 @@ class CastMirroring:
             task.cancel()
         with contextlib.suppress(asyncio.CancelledError):
             await asyncio.gather(*others, return_exceptions=True)
-        await active.playback.stop()
-        await active.relay.stop()
-        if self._active is active:
-            self._active = None
+        try:
+            await active.playback.stop()
+        finally:
+            await active.relay.stop()
+            if self._active is active:
+                self._active = None
         if report:
             self._status(active, "stopped", reason=reason)
 

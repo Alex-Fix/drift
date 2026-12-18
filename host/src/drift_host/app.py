@@ -117,6 +117,8 @@ class Host:
                 device = cast(str, request["device"])
                 audio = cast("dict[str, object] | None", request.get("audio"))
                 if device.startswith(ID_PREFIX):
+                    if audio is not None and audio["format"] != "aac":
+                        raise ProtocolError("invalid_message")  # Cast takes AAC only
                     await self._mirroring.close()
                     session = await self._cast_mirroring.start(
                         device, audio=audio is not None and audio["format"] == "aac"

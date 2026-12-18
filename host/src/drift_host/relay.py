@@ -40,6 +40,7 @@ class LiveStream:
     def __init__(self) -> None:
         self.inits: dict[int, bytes] = {}
         self._segments: deque[Segment] = deque(maxlen=WINDOW)
+        self._target = 2  # never decreases
         self._dropped_breaks = 0  # discontinuities that slid out of the window
 
     def add_init(self, epoch: int, data: bytes) -> None:
@@ -61,7 +62,8 @@ class LiveStream:
 
     def playlist(self) -> bytes:
         segments = list(self._segments)
-        target = max(2, math.ceil(max((s.duration for s in segments), default=2)))
+        self._target = max(self._target, math.ceil(max((s.duration for s in segments), default=2)))
+        target = self._target
         lines = [
             "#EXTM3U",
             "#EXT-X-VERSION:7",
@@ -106,6 +108,8 @@ class Relay:
         self._token = secrets.token_urlsafe(16)
         self._server: asyncio.Server | None = None
         self._connections = 0
+        self._writers: set[asyncio.StreamWriter] = set()
+        self._widest = 2  # TARGETDURATION never decreases (HLS)
         self.port = 0
 
     @property
@@ -120,12 +124,16 @@ class Relay:
     async def stop(self) -> None:
         if self._server is not None:
             self._server.close()
+            for writer in list(self._writers):  # wait_closed() would wait for them
+                with contextlib.suppress(Exception):
+                    writer.transport.abort()
             with contextlib.suppress(Exception):
-                await self._server.wait_closed()
+                await asyncio.wait_for(self._server.wait_closed(), 2.0)
             self._server = None
 
     async def _handle(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         peer = writer.get_extra_info("peername")
+        self._writers.add(writer)
         try:
             if peer is None or peer[0] != self._receiver or self._connections >= MAX_CONNECTIONS:
                 return  # not the receiver: close without an answer
@@ -137,6 +145,7 @@ class Relay:
         except (TimeoutError, ConnectionError, asyncio.IncompleteReadError, asyncio.LimitOverrunError):
             pass
         finally:
+            self._writers.discard(writer)
             with contextlib.suppress(Exception):
                 writer.close()
 
@@ -151,7 +160,11 @@ class Relay:
             return
         head_only = parts[0] == "HEAD"
         pieces = parts[1].split("?", 1)[0].split("/")
-        if len(pieces) != 3 or pieces[0] != "" or not secrets.compare_digest(pieces[1], self._token):
+        if (
+            len(pieces) != 3
+            or pieces[0] != ""
+            or not secrets.compare_digest(pieces[1].encode("utf-8", "replace"), self._token.encode())
+        ):
             await self._reply(writer, 404, b"", "text/plain", head_only=head_only)
             return
         found = self._stream.get(pieces[2]) if _NAME.fullmatch(pieces[2]) else None
