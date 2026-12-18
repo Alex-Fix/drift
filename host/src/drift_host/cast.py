@@ -12,6 +12,7 @@ from __future__ import annotations  # TYPE_CHECKING-only names in annotations (P
 import asyncio
 import contextlib
 import logging
+import threading
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any, Protocol
 
@@ -40,10 +41,14 @@ class Chromecast(Protocol):
 
     def disconnect(self, timeout: float | None = None) -> None: ...
 
-    def quit_app(self) -> None: ...
+    def quit_app(self, timeout: float = 10.0) -> None: ...
 
 
-type Connect = Callable[[str, Callable[[bool], None]], Chromecast]  # (device id, on_connection(connected))
+type Connect = Callable[[str, Callable[[str], None]], Chromecast]  # (device id, on_connection(status name))
+
+# pychromecast's connection statuses that mean the receiver is gone. CONNECTING, FAILED and FAILED_RESOLVE are
+# attempts (it retries between them), not the end.
+_GONE = frozenset({"DISCONNECTED", "LOST"})
 
 
 def state_of(player_state: object, idle_reason: object) -> State | None:
@@ -84,12 +89,14 @@ class CastPlayback:
     async def start(self) -> None:
         self._loop = asyncio.get_running_loop()
         try:
-            cast = await asyncio.to_thread(self._connect, self._device, self._connection)
-            await asyncio.to_thread(cast.wait, CONNECT_TIMEOUT)
-        except TimeoutError as e:
-            raise PlaybackError("receiver did not answer") from e
-        self._cast = cast
-        cast.media_controller.register_status_listener(self)
+            self._cast = await asyncio.to_thread(self._connect, self._device, self._connection)
+            await asyncio.to_thread(self._cast.wait, CONNECT_TIMEOUT)
+            self._cast.media_controller.register_status_listener(self)
+        except BaseException as e:
+            await self.stop()  # ends pychromecast's connection thread, which would retry for ever
+            if isinstance(e, Exception) and _is_cast_error(e):
+                raise PlaybackError(f"receiver did not answer: {e!r}") from e
+            raise
 
     async def load(self, url: str, media_type: MediaType, position: float = 0.0) -> None:
         self._url, self._media_type = url, media_type
@@ -101,13 +108,13 @@ class CastPlayback:
         await self._play(position)
 
     async def pause(self) -> None:
-        await self._send(lambda mc: mc.pause())
+        await self._send(lambda mc: mc.pause(timeout=COMMAND_TIMEOUT))
 
     async def resume(self) -> None:
-        await self._send(lambda mc: mc.play())
+        await self._send(lambda mc: mc.play(timeout=COMMAND_TIMEOUT))
 
     async def seek(self, position: float) -> float | None:
-        await self._send(lambda mc: mc.seek(position))
+        await self._send(lambda mc: mc.seek(position, timeout=COMMAND_TIMEOUT))
         return position
 
     async def info(self) -> PlaybackInfo:
@@ -133,7 +140,7 @@ class CastPlayback:
         cast = self._cast
         if cast is not None:
             with contextlib.suppress(Exception):  # the receiver may already be gone
-                await asyncio.wait_for(asyncio.to_thread(cast.quit_app), COMMAND_TIMEOUT)
+                await asyncio.wait_for(asyncio.to_thread(cast.quit_app, COMMAND_TIMEOUT), COMMAND_TIMEOUT * 2)
             with contextlib.suppress(Exception):
                 await asyncio.wait_for(asyncio.to_thread(cast.disconnect, COMMAND_TIMEOUT), COMMAND_TIMEOUT * 2)
         self._ended.set()
@@ -151,8 +158,8 @@ class CastPlayback:
         if self._loop is not None:
             self._loop.call_soon_threadsafe(self._set_state, "failed")
 
-    def _connection(self, connected: bool) -> None:
-        if not connected and self._loop is not None and not self._stopped:
+    def _connection(self, status: str) -> None:
+        if status in _GONE and self._loop is not None and not self._stopped:
             self._loop.call_soon_threadsafe(self._ended.set)
 
     # internals
@@ -182,6 +189,10 @@ class CastPlayback:
             )
         except (TimeoutError, OSError) as e:
             raise PlaybackError("receiver did not accept the media") from e
+        except Exception as e:
+            if not _is_cast_error(e):
+                raise
+            raise PlaybackError(f"receiver did not accept the media: {e!r}") from e
 
     async def _send(self, command: Callable[[Any], None]) -> None:
         mc = self._media()
@@ -189,6 +200,16 @@ class CastPlayback:
             await asyncio.wait_for(asyncio.to_thread(command, mc), COMMAND_TIMEOUT)
         except (TimeoutError, OSError) as e:
             raise PlaybackError("receiver did not answer") from e
+        except Exception as e:
+            if not _is_cast_error(e):
+                raise
+            raise PlaybackError(f"receiver did not answer: {e!r}") from e
+
+
+def _is_cast_error(error: Exception) -> bool:
+    from pychromecast.error import PyChromecastError
+
+    return isinstance(error, PyChromecastError)
 
 
 class CastReceivers:
@@ -197,6 +218,7 @@ class CastReceivers:
     def __init__(self) -> None:
         self._infos: dict[str, CastInfo] = {}
         self._zeroconf: Any = None
+        self._lock = threading.Lock()
 
     async def scan(self, listen: float) -> list[Device]:
         devices = await asyncio.to_thread(self._discover, listen)
@@ -204,10 +226,9 @@ class CastReceivers:
 
     def _discover(self, listen: float) -> list[Device]:
         import pychromecast
-        from pychromecast.discovery import stop_discovery
 
-        infos, browser = pychromecast.discovery.discover_chromecasts(timeout=listen)
-        stop_discovery(browser)
+        infos, browser = pychromecast.discovery.discover_chromecasts(timeout=listen, zeroconf_instance=self._zc())
+        browser.stop_discovery()
         devices = []
         for info in infos:
             if info.cast_type != "cast":  # speakers ("audio") and groups don't play video
@@ -230,19 +251,25 @@ class CastReceivers:
             raise ProtocolError("unknown_device")
         return CastPlayback(self._connect, device, on_state=on_state)
 
-    def _connect(self, device: str, on_connection: Callable[[bool], None]) -> Chromecast:
-        import pychromecast
+    def _zc(self) -> Any:
+        """One mDNS responder for scanning and connecting, on IPv4 only (the way pychromecast does it)."""
         import zeroconf
+
+        with self._lock:
+            if self._zeroconf is None:
+                self._zeroconf = zeroconf.Zeroconf(ip_version=zeroconf.IPVersion.V4Only)
+            return self._zeroconf
+
+    def _connect(self, device: str, on_connection: Callable[[str], None]) -> Chromecast:
+        import pychromecast
         from pychromecast.socket_client import ConnectionStatusListener
 
         class _Connection(ConnectionStatusListener):
             def new_connection_status(self, status: Any) -> None:
-                on_connection(status.status == "CONNECTED")
+                on_connection(str(status.status))
 
         info = self._infos[device]
-        if self._zeroconf is None:
-            self._zeroconf = zeroconf.Zeroconf()
-        cast = pychromecast.get_chromecast_from_cast_info(info, self._zeroconf)
+        cast = pychromecast.get_chromecast_from_cast_info(info, self._zc(), tries=2, retry_wait=1.0)
         cast.socket_client.register_connection_listener(_Connection())
         cast.start()
         return cast

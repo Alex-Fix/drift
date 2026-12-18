@@ -37,13 +37,13 @@ class FakeMediaController:
             raise OSError("socket closed")
         self.calls.append(("play_media", args, kwargs))
 
-    def pause(self) -> None:
+    def pause(self, timeout: float = 10.0) -> None:
         self.calls.append(("pause", (), {}))
 
-    def play(self) -> None:
+    def play(self, timeout: float = 10.0) -> None:
         self.calls.append(("play", (), {}))
 
-    def seek(self, position: float) -> None:
+    def seek(self, position: float, timeout: float = 10.0) -> None:
         self.calls.append(("seek", (position,), {}))
 
 
@@ -52,10 +52,14 @@ class FakeCast:
         self.media_controller = FakeMediaController()
         self.log: list[str] = []
 
+    wait_error: Exception | None = None
+
     def wait(self, timeout: float | None = None) -> None:
         self.log.append("wait")
+        if self.wait_error is not None:
+            raise self.wait_error
 
-    def quit_app(self) -> None:
+    def quit_app(self, timeout: float = 10.0) -> None:
         self.log.append("quit_app")
 
     def disconnect(self, timeout: float | None = None) -> None:
@@ -64,11 +68,11 @@ class FakeCast:
 
 def make(
     on_state: Callable[[State], None] | None = None,
-) -> tuple[CastPlayback, FakeCast, list[Callable[[bool], None]]]:
+) -> tuple[CastPlayback, FakeCast, list[Callable[[str], None]]]:
     cast = FakeCast()
-    connections: list[Callable[[bool], None]] = []
+    connections: list[Callable[[str], None]] = []
 
-    def connect(device: str, on_connection: Callable[[bool], None]) -> FakeCast:
+    def connect(device: str, on_connection: Callable[[str], None]) -> FakeCast:
         assert device == ID
         connections.append(on_connection)
         return cast
@@ -160,8 +164,38 @@ async def test_info_reports_position_duration_and_state() -> None:
 async def test_losing_the_connection_ends_the_session() -> None:
     playback, _, connections = make()
     await playback.start()
-    connections[0](False)
+    connections[0]("CONNECTING")  # pychromecast announces each (re)connect attempt: not the end
+    connections[0]("CONNECTED")
+    connections[0]("FAILED")
+    await asyncio.sleep(0.05)
+    assert not playback.ended.is_set()
+    connections[0]("LOST")
     await asyncio.wait_for(playback.ended.wait(), 1)
+
+
+async def test_a_receiver_that_never_answers_is_a_playback_error_and_the_connection_is_closed() -> None:
+    from pychromecast.error import RequestTimeout
+
+    playback, cast, _ = make()
+    cast.wait_error = RequestTimeout("wait", 8.0)
+    with pytest.raises(PlaybackError):
+        await playback.start()
+    assert cast.log == ["wait", "quit_app", "disconnect"]  # pychromecast's thread would otherwise retry for ever
+    assert playback.ended.is_set()
+
+
+async def test_a_cast_library_error_on_a_command_is_a_playback_error() -> None:
+    from pychromecast.error import NotConnected
+
+    playback, cast, _ = make()
+    await playback.start()
+
+    def refuse(*args: object, **kwargs: object) -> None:
+        raise NotConnected
+
+    cast.media_controller.pause = refuse  # type: ignore[method-assign]
+    with pytest.raises(PlaybackError):
+        await playback.pause()
 
 
 async def test_stop_leaves_the_receiver_once() -> None:

@@ -76,10 +76,15 @@ class Streaming:
         try:
             await session.start()
         except OSError as e:
+            await session.stop()
             raise ProtocolError("device_unreachable") from e
         except PlaybackError as e:
             log.info("receiver refused URL playback: %s", e)
+            await session.stop()
             raise ProtocolError("stream_failed") from e
+        except BaseException:
+            await session.stop()
+            raise
         return active
 
     async def control(self, session_id: str, action: Action, position: float | None) -> None:
