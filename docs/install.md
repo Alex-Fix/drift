@@ -23,9 +23,12 @@ Download the file for your system from the [latest release](https://github.com/A
 
 ### macOS
 
-Download `…-macos-arm64.pkg`. It's for Macs with Apple Silicon (M1 and later): Apple menu → **About This Mac** shows
-"Chip: Apple M…". Intel Macs aren't supported by the installer, because one of the libraries drift-host needs no longer
-supports them; developers can still run drift-host from source ([CONTRIBUTING.md](../CONTRIBUTING.md)).
+Download the installer that matches your Mac: Apple menu → **About This Mac**.
+
+- "Chip: Apple M…" (M1 and later): `…-macos-arm64.pkg`.
+- "Processor: Intel…": `…-macos-x86_64.pkg`.
+
+Use the matching one: the Apple Silicon installer won't run on an Intel Mac.
 
 The installer isn't signed by Apple yet, so macOS stops it the first time:
 

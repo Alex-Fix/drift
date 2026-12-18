@@ -50,7 +50,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest, macos-latest, macos-15-intel, windows-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     env:
@@ -95,9 +95,10 @@ jobs:
       fail-fast: false
       matrix:
         # Linux: the oldest Ubuntu GitHub offers, so the bundled Python runs on distributions with an older glibc.
-        # macOS: Apple Silicon only. cryptography (50+) no longer publishes Intel Mac wheels; built from source it links
-        # an OpenSSL that clashes with the one PyInstaller bundles (release design, open question 2).
-        os: [ubuntu-22.04, macos-latest, windows-latest]
+        # macOS: Apple Silicon (macos-latest) and Intel (macos-15-intel, GitHub's last x86_64 runner). cryptography 49+
+        # has no Intel Mac wheels, so host/pyproject.toml pins 48.x there: built from source it links an OpenSSL that
+        # clashes with the one PyInstaller bundles (release design, open question 2).
+        os: [ubuntu-22.04, macos-latest, macos-15-intel, windows-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     env:

@@ -7,7 +7,11 @@ license = "MIT"
 authors = [{ name = "Alex Papish" }]
 requires-python = ">=3.12"
 dependencies = [
-    "cryptography>=44",
+    # cryptography 49+ publishes macOS wheels for Apple Silicon only. Built from source on an Intel Mac it links
+    # Homebrew's OpenSSL, which clashes with the one PyInstaller bundles, so Intel Macs stay on the last release with
+    # Intel wheels (48.x). Lift the pin when cryptography ships Intel wheels again, or when Intel Macs are dropped.
+    "cryptography>=44; sys_platform != 'darwin' or platform_machine != 'x86_64'",
+    "cryptography>=44,<49; sys_platform == 'darwin' and platform_machine == 'x86_64'",
     "platformdirs>=4.3",
     # Mirroring uses pyatv internals (no public mirroring API): pinned to a minor version; tests/test_pyatv_compat.py
     # imports everything drift_host/mirror/pyatv_control.py relies on.

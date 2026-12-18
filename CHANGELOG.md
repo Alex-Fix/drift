@@ -6,6 +6,8 @@ All notable changes to drift. The extension and the host share one version
 ## [Unreleased]
 
 ### Added
+- **macOS installer for Intel Macs** (`drift-host-<version>-macos-x86_64.pkg`), built and install-tested on GitHub's
+  Intel runner next to the Apple Silicon one. It bundles cryptography 48.x, the last release with Intel wheels.
 - **Android TV, Chromecast and Google TV (preview).** drift finds Google Cast receivers next to AirPlay TVs and plays
   plain MP4 and HLS videos on them (Play on TV: pause, seek, ±10 s, position and length). No pairing needed. No
   mirroring to Cast: a video that needs it is shown as unsupported. See [docs/android-tv-testing.md](docs/android-tv-testing.md).
