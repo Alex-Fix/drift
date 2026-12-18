@@ -80,3 +80,12 @@ All scripts run from the repo root.
 - `protocol` — how to add or change a native-messaging message end to end
 - `extension` — MV3 extension conventions and scaffolding
 - `host` — Python host conventions, pyatv/ffmpeg notes, native-host registration per OS and browser
+
+## Agents in this repo
+
+In `.claude/agents/`; use them for any non-trivial change:
+
+- `team-lead` — splits a feature into tasks, delegates, and checks the result against the design and the rules above
+- `developer` — implements one task in the extension or host
+- `tester` — writes and runs pytest and Vitest tests, fixtures and the fake TV; says what only a human can check
+- `code-reviewer` — reviews the diff for bugs, security and missing tests before anything is committed
