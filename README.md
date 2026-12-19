@@ -61,6 +61,7 @@ After one session ends, a TV can take up to 20 seconds before it accepts the nex
 |---|---|
 | **TVs** | AirPlay 2 TVs that pair with a PIN. Tested on a Samsung (UCU7000 / UE55CU7100). |
 | **Android TV, Chromecast, Google TV** | *Preview.* Plain MP4 and HLS videos ("Play on TV") and mirroring (a live stream with a delay of a few seconds, no seeking, H.264 and AAC), no pairing. Not yet tested on real devices: [how to test it](docs/android-tv-testing.md). |
+| **Languages** | English, Ukrainian (українська), German, Spanish, French and Polish, chosen from your browser's language (other languages show English). Adding one: [docs/plans/2026-12-19-localisation-design.md](docs/plans/2026-12-19-localisation-design.md). |
 | **Macs** | Apple Silicon and Intel, each with its own installer. The Intel build uses an older release of one library (cryptography 48.x), because newer ones have no Intel wheels. |
 | **Not supported** | Apple TV, Macs and other receivers that require Apple's FairPlay (shown as "can't mirror"). |
 | **Never sent** | Videos protected by DRM (Netflix, Disney+ and similar). |

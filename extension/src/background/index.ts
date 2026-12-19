@@ -1,5 +1,6 @@
 import { findCandidates, type Candidate } from "../content/candidates";
 import { pauseVideo, resumeVideo } from "../content/page";
+import { t } from "../i18n";
 import {
   MEDIA_PORT,
   type CaptureCommand,
@@ -265,7 +266,7 @@ async function showOverlay(tabId: number, frameId: number, index: number, mode: 
   try {
     await chrome.scripting.executeScript({ target: { tabId, frameIds: [frameId] }, files: ["overlay.js"] });
     overlays.set(tabId, frameId);
-    const receiver = deviceNames.get(device) ?? "the TV";
+    const receiver = deviceNames.get(device) ?? t("status.theTv");
     await toFrame(tabId, frameId, { kind: "drift-overlay", action: "show", index, mode, receiver });
   } catch {
     overlays.delete(tabId);

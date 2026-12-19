@@ -5,6 +5,7 @@ export { seekTarget, toggleAction } from "../background/cast";
 import type { Candidate } from "../content/candidates";
 import type { CastInfo, CaptureStats, MirrorInfo, StreamInfo } from "../messages";
 import type { DeviceInfo } from "../protocol";
+import { t, type Key } from "../i18n";
 
 /** Why the user can't mirror to this receiver right now, or undefined if they can. */
 export function blocked(device: DeviceInfo | undefined): "none" | "unsupported" | "unpaired" | undefined {
@@ -28,18 +29,16 @@ export function cantSend(
 
 /** How "Send to TV" will send this video. */
 export function sendHint(video: Pick<Candidate, "url" | "mime">): string {
-  return chooseMode(video).mode === "stream"
-    ? "The TV plays this video itself, in full quality."
-    : "Mirrored from this tab (the TV can't fetch this video itself).";
+  return t(chooseMode(video).mode === "stream" ? "hint.stream" : "hint.mirror");
 }
 
 export function receiverLabel(device: DeviceInfo): string {
   const name = device.model ? `${device.name} (${device.model})` : device.name;
   switch (blocked(device)) {
     case "unsupported":
-      return `${name} — can't mirror`;
+      return t("receiver.cantMirror", { name });
     case "unpaired":
-      return `${name} — not paired`;
+      return t("receiver.notPaired", { name });
     default:
       return name;
   }
@@ -51,72 +50,75 @@ export function pickReceiver(devices: readonly DeviceInfo[], remembered: string 
   return (usable.find((d) => d.id === remembered) ?? usable[0])?.id;
 }
 
-const EXPLANATIONS: Record<string, string> = {
+/** Error code (or the extension's own error text) → the catalog entry that explains it. */
+const EXPLANATIONS: Record<string, Key> = {
   // host
-  mirror_unsupported:
-    "This receiver can't mirror from drift (AirPlay TVs that need Apple's FairPlay; Chromecast and Android TV only play video addresses).",
-  mirror_failed: "The receiver refused to mirror. Check that AirPlay is on and try again.",
-  device_unreachable:
-    "Couldn't reach the receiver. If you just stopped mirroring, it needs up to 20 seconds; otherwise check it's on.",
-  unknown_device: "That receiver isn't on the network any more. Search again.",
-  pairing_required: "Pair with this receiver first.",
-  pairing_failed: "Pairing didn't work. Check the PIN on the TV and try again.",
-  session_unknown: "That session already ended.",
-  stream_failed: "The receiver couldn't play this video.",
-  internal_error: "drift-host hit an internal error; its log has the details.",
+  mirror_unsupported: "error.mirror_unsupported",
+  mirror_failed: "error.mirror_failed",
+  device_unreachable: "error.device_unreachable",
+  unknown_device: "error.unknown_device",
+  pairing_required: "error.pairing_required",
+  pairing_failed: "error.pairing_failed",
+  session_unknown: "error.session_unknown",
+  stream_failed: "error.stream_failed",
+  internal_error: "error.internal_error",
   // extension
-  no_video: "That video isn't on the page any more.",
-  drm: "This video is DRM-protected; drift can't mirror it.",
-  capture_failed: "Chrome can't capture this video (it may come from another site). Try the site's own page.",
-  encoder_unavailable: "This computer can't encode video for mirroring.",
-  "drift-host is not running or not installed":
-    "drift-host isn't installed for this browser. Run scripts/install-host.sh --extension-id <this extension's id>.",
-  "drift-host did not answer": "drift-host didn't answer in time. Try again.",
+  no_video: "error.no_video",
+  drm: "error.drm",
+  capture_failed: "error.capture_failed",
+  encoder_unavailable: "error.encoder_unavailable",
+  "drift-host is not running or not installed": "error.host_missing",
+  "drift-host did not answer": "error.host_silent",
   // why the background ended a session
-  capture_ended: "the video stopped being captured — the page may have changed or reloaded",
-  replaced: "you sent something else",
-  brought_back: "you brought it back to the page",
-  tab_closed: "the tab was closed",
+  capture_ended: "why.capture_ended",
+  replaced: "why.replaced",
+  brought_back: "why.brought_back",
+  tab_closed: "why.tab_closed",
 };
 
 export function explain(error: string): string {
-  return EXPLANATIONS[error] ?? EXPLANATIONS[error.replaceAll(" ", "_")] ?? `Something went wrong (${error}).`;
+  const key = EXPLANATIONS[error] ?? EXPLANATIONS[error.replaceAll(" ", "_")];
+  return key === undefined ? t("error.unknown", { error }) : t(key);
 }
 
 export function castSummary(info: CastInfo, receiver: string): { title: string; detail: string } {
   return info.kind === "stream" ? streamSummary(info, receiver) : mirrorSummary(info, receiver);
 }
 
-const STREAM_TITLES: Record<StreamInfo["state"], (receiver: string) => string> = {
-  loading: (r) => `Loading on ${r}…`,
-  playing: (r) => `Playing on ${r}`,
-  paused: (r) => `Paused on ${r}`,
-  ended: (r) => `Finished on ${r}`,
-  stopped: (r) => `Stopped playing on ${r}`,
-  failed: (r) => `${r} couldn't play it`,
+/** The catalog entries for what the TV reports; the remote on the page uses them too. */
+export const STREAM_TITLES: Record<StreamInfo["state"], Key> = {
+  loading: "stream.loading",
+  playing: "stream.playing",
+  paused: "stream.paused",
+  ended: "stream.ended",
+  stopped: "stream.stopped",
+  failed: "stream.failed",
 };
 
 export function streamSummary(info: StreamInfo, receiver: string): { title: string; detail: string } {
   if (info.fallingBack === true) {
-    return { title: `${receiver} couldn't play it directly`, detail: "Switching to mirroring…" };
+    return { title: t("stream.fallingBack", { receiver }), detail: t("stream.switching") };
   }
-  if (info.stopped === "brought_back") return { title: "Back on the page", detail: "" };
+  if (info.stopped === "brought_back") return { title: t("stream.backOnPage"), detail: "" };
   if (info.stopped !== undefined) {
-    const why = info.stopped === "stopped" ? "" : ` (${explain(info.stopped)})`;
-    return { title: `Stopped playing on ${receiver}${why}`, detail: "" };
+    const title =
+      info.stopped === "stopped"
+        ? t("stream.stopped", { receiver })
+        : t("stream.stoppedWhy", { receiver, why: explain(info.stopped) });
+    return { title, detail: "" };
   }
   const time =
     info.position === undefined
       ? []
       : [
           info.duration === undefined
-            ? `${clock(info.position)} · live`
+            ? `${clock(info.position)} · ${t("stream.live")}`
             : `${clock(info.position)} / ${clock(info.duration)}`,
         ];
-  const buffered = info.buffered === undefined ? [] : [`${String(Math.round(info.buffered))} s buffered`];
+  const buffered = info.buffered === undefined ? [] : [t("stream.buffered", { seconds: Math.round(info.buffered) })];
   return {
-    title: STREAM_TITLES[info.state](receiver),
-    detail: [...time, ...buffered, "played by the TV itself"].join(" · "),
+    title: t(STREAM_TITLES[info.state], { receiver }),
+    detail: [...time, ...buffered, t("stream.byTv")].join(" · "),
   };
 }
 
@@ -132,13 +134,16 @@ export function mirrorSummary(info: MirrorInfo, receiver: string): { title: stri
   const started = `${info.codec === "hevc" ? "HEVC" : "H.264"} ${String(info.width)}×${String(info.height)} @ ${String(info.fps)} fps`;
   const quality = info.stats?.quality ?? started; // stats follow resizes and step-downs
   if (info.stopped !== undefined) {
-    const why = info.stopped === "stopped" ? "" : ` (${explain(info.stopped)})`;
-    return { title: `Stopped mirroring to ${receiver}${why}`, detail: quality };
+    const title =
+      info.stopped === "stopped"
+        ? t("mirror.stopped", { receiver })
+        : t("mirror.stoppedWhy", { receiver, why: explain(info.stopped) });
+    return { title, detail: quality };
   }
-  const mode = info.mode === "tab" ? ["tab capture"] : [];
-  const fellBack = info.fellBack === true ? ["streaming wasn't possible, mirroring instead"] : [];
+  const mode = info.mode === "tab" ? [t("mirror.tabCapture")] : [];
+  const fellBack = info.fellBack === true ? [t("mirror.fellBack")] : [];
   return {
-    title: `Mirroring to ${receiver}`,
+    title: t("mirror.title", { receiver }),
     detail: [...fellBack, quality, ...mode, ...statsLine(info.stats)].join(" · "),
   };
 }
@@ -146,12 +151,16 @@ export function mirrorSummary(info: MirrorInfo, receiver: string): { title: stri
 function statsLine(stats: CaptureStats | undefined): string[] {
   if (stats === undefined) return [];
   const audio =
-    stats.audio === "on" ? "with sound" : stats.audio === "off" ? "no sound on the page" : "sound unavailable";
+    stats.audio === "on"
+      ? t("mirror.soundOn")
+      : stats.audio === "off"
+        ? t("mirror.soundOff")
+        : t("mirror.soundUnavailable");
   const parts = [audio];
-  if (stats.stepDowns > 0) parts.push(`quality lowered ${String(stats.stepDowns)}× to keep up`);
-  if (stats.droppedByEncoder > 0) parts.push(`${String(stats.droppedByEncoder)} frames skipped`);
-  parts.push(`page cost ${String(stats.sendAvgMs)} ms/frame (max ${String(stats.sendMaxMs)})`);
-  if (stats.longTasks > 0) parts.push(`${String(stats.longTasks)} long tasks`);
+  if (stats.stepDowns > 0) parts.push(t("mirror.steppedDown", { count: stats.stepDowns }));
+  if (stats.droppedByEncoder > 0) parts.push(t("mirror.framesSkipped", { count: stats.droppedByEncoder }));
+  parts.push(t("mirror.pageCost", { avg: stats.sendAvgMs, max: stats.sendMaxMs }));
+  if (stats.longTasks > 0) parts.push(t("mirror.longTasks", { count: stats.longTasks }));
   return parts;
 }
 
@@ -160,11 +169,11 @@ function statsLine(stats: CaptureStats | undefined): string[] {
 export type ThemeChoice = "auto" | "midnight" | "daylight" | "neon";
 
 /** "auto" follows the system: Midnight Glass when it's dark, Daylight when it's light. */
-export const THEMES: readonly { id: ThemeChoice; name: string }[] = [
-  { id: "auto", name: "Match the system" },
-  { id: "midnight", name: "Midnight Glass" },
-  { id: "daylight", name: "Daylight" },
-  { id: "neon", name: "Neon Cinema" },
+export const THEMES: readonly { id: ThemeChoice; name: () => string }[] = [
+  { id: "auto", name: () => t("theme.auto") },
+  { id: "midnight", name: () => "Midnight Glass" }, // the themes' own names, like product names, aren't translated
+  { id: "daylight", name: () => "Daylight" },
+  { id: "neon", name: () => "Neon Cinema" },
 ];
 
 export function parseTheme(value: unknown): ThemeChoice {
@@ -173,13 +182,13 @@ export function parseTheme(value: unknown): ThemeChoice {
 
 /** The line under a receiver's name. */
 export function deviceDetail(device: DeviceInfo): string {
-  const parts = [device.model ?? "AirPlay", device.paired === false ? "not paired" : "paired"];
-  if (device.mirror === false) parts.push("can't mirror");
+  const parts = [device.model ?? "AirPlay", t(device.paired === false ? "device.unpaired" : "device.paired")];
+  if (device.mirror === false) parts.push(t("device.cantMirror"));
   return parts.join(" · ");
 }
 
 export function modeBadge(video: Pick<Candidate, "url" | "mime">): string {
-  return chooseMode(video).mode === "stream" ? "Full quality · TV streams it" : "Mirrored from this tab";
+  return t(chooseMode(video).mode === "stream" ? "badge.stream" : "badge.mirror");
 }
 
 /** The video to preselect: the first one playing, else the first one drift may send. */
@@ -199,19 +208,19 @@ export function progress(info: StreamInfo): { played: number; buffered: number }
 }
 
 export function statsBadge(info: CastInfo): string {
-  if (info.kind === "stream") return "TV streams it";
-  return info.mode === "tab" ? "Mirroring · tab capture" : "Mirroring";
+  if (info.kind === "stream") return t("badge.statsStream");
+  return t(info.mode === "tab" ? "badge.statsMirrorTab" : "badge.statsMirror");
 }
 
 /** Stats for nerds: label → value rows. */
 export function statRows(info: CastInfo): [string, string][] {
   if (info.kind === "stream") {
     return [
-      ["State", info.state],
-      ["Format", info.mediaType === "streaming" ? "HLS" : "File"],
-      ["Position", info.position === undefined ? "—" : clock(info.position)],
-      ["Length", info.duration === undefined ? "live" : clock(info.duration)],
-      ["Buffered", info.buffered === undefined ? "—" : `+${String(Math.round(info.buffered))} s`],
+      [t("stat.state"), t(`state.${info.state}`)],
+      [t("stat.format"), info.mediaType === "streaming" ? "HLS" : t("stat.file")],
+      [t("stat.position"), info.position === undefined ? "—" : clock(info.position)],
+      [t("stat.length"), info.duration === undefined ? t("stream.live") : clock(info.duration)],
+      [t("stat.buffered"), info.buffered === undefined ? "—" : `+${String(Math.round(info.buffered))} s`],
     ];
   }
   const codec = info.codec === "hevc" ? "HEVC" : "H.264";
@@ -220,14 +229,20 @@ export function statRows(info: CastInfo): [string, string][] {
   const latest = [...(info.bitrate ?? [])].reverse().find((mbps) => mbps > 0);
   const stats = info.stats;
   return [
-    ["Quality", quality],
-    ["Bitrate", latest === undefined ? "—" : `${latest.toFixed(1)} Mbit/s`],
-    ["Dropped", String(info.hostDropped ?? 0)],
-    ["Skipped", String(stats?.droppedByEncoder ?? 0)],
-    ["Page cost", stats === undefined ? "—" : `${String(stats.sendAvgMs)} ms`], // per frame, on the page's thread
+    [t("stat.quality"), quality],
+    [t("stat.bitrate"), latest === undefined ? "—" : `${latest.toFixed(1)} Mbit/s`],
+    [t("stat.dropped"), String(info.hostDropped ?? 0)],
+    [t("stat.skipped"), String(stats?.droppedByEncoder ?? 0)],
+    [t("stat.pageCost"), stats === undefined ? "—" : `${String(stats.sendAvgMs)} ms`], // per frame, on the page's thread
     [
-      "Sound",
-      stats === undefined ? "—" : stats.audio === "on" ? "on the TV" : stats.audio === "off" ? "none" : "unavailable",
+      t("stat.sound"),
+      stats === undefined
+        ? "—"
+        : stats.audio === "on"
+          ? t("stat.soundOn")
+          : stats.audio === "off"
+            ? t("stat.soundNone")
+            : t("stat.soundUnavailable"),
     ],
   ];
 }
@@ -289,17 +304,13 @@ export function hostCard(
   problem: HostProblem,
   platform: Platform | undefined,
 ): { title: string; text: string; button: string } {
-  const button = platform === undefined ? "Download drift-host" : `Download for ${platform}`;
+  const button = platform === undefined ? t("ui.downloadHost") : t("host.downloadFor", { platform });
   if (problem.kind === "missing") {
-    return {
-      title: "drift needs its companion app",
-      text: "drift-host talks to your TV over your local network. Install it once, then open this popup again.",
-      button,
-    };
+    return { title: t("host.missingTitle"), text: t("host.missingText"), button };
   }
   return {
-    title: "Update drift-host",
-    text: `This version of drift needs drift-host ${String(problem.needed)} or newer (you have ${problem.host}).`,
+    title: t("host.outdatedTitle"),
+    text: t("host.outdatedText", { needed: problem.needed, have: problem.host }),
     button,
   };
 }

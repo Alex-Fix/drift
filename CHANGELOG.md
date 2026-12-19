@@ -5,6 +5,11 @@ All notable changes to drift. The extension and the host share one version
 
 ## [Unreleased]
 
+### Added
+- **Languages.** The popup, the remote on the page and the extension's name and description are now in English,
+  Ukrainian, German, Spanish, French and Polish, following the browser's language (other languages show English).
+  The Windows and macOS installers speak the same languages. No new permissions, no network. See [docs/plans/2026-12-19-localisation-design.md](docs/plans/2026-12-19-localisation-design.md).
+
 ## [1.1.0-beta.1] — 2026-12-18
 
 A beta for testers. Android TV and Chromecast support has only been tested against a fake receiver so far: please try

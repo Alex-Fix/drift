@@ -31,7 +31,7 @@ cp "$here/scripts/preinstall" "$work/scripts/preinstall"
 fill "$here/scripts/postinstall.in" "$work/scripts/postinstall"
 chmod 755 "$work/scripts/preinstall" "$work/scripts/postinstall"
 
-cp "$here/resources/welcome.html" "$here/resources/conclusion.html" "$work/resources/"
+cp -R "$here/resources/." "$work/resources/"
 cp "$root_dir/LICENSE" "$work/resources/LICENSE.txt"
 fill "$here/distribution.xml.in" "$work/distribution.xml"
 

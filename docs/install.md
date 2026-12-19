@@ -119,3 +119,7 @@ Uninstalling drift-host keeps the keys from pairing your TVs, in case you reinst
 - From PyPI, once drift-host is published there: `uv tool install drift-host`, then
   `drift-host install --extension-id <id>` registers it for your user. (System-wide registration is for the
   installers' packaged drift-host.)
+
+## Languages
+
+The extension follows your browser's language (English, Ukrainian, German, Spanish, French, Polish; otherwise English). The Windows installer follows the system language and offers the same six; the macOS installer shows its welcome and finish pages in the same languages (System Settings → Language & Region). The Linux packages have no screens.
