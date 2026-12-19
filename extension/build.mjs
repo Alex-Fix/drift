@@ -52,6 +52,8 @@ if (!store) {
   const manifest = JSON.parse(await readFile("dist/manifest.json", "utf8"));
   await writeFile("dist/manifest.json", JSON.stringify({ ...manifest, key: STORE_KEY }, null, 2) + "\n");
 }
+// Translated manifest strings (name, description) for chrome.i18n; everything else is in src/locales (bundled).
+await cp("src/_locales", "dist/_locales", { recursive: true });
 // Icons: the PNGs scripts/render-icons.sh renders from the SVG sources (committed, so the build needs no renderer).
 await mkdir("dist/icons", { recursive: true });
 for (const size of [16, 32, 48, 128])

@@ -99,7 +99,7 @@ describe("mirrorSummary", () => {
     );
     expect(summary.title).toBe("Mirroring to Living Room");
     expect(summary.detail).toBe(
-      "HEVC 3840×2160 @ 60 fps · with sound · 2 frames skipped · page cost 0.5 ms/frame (max 7)",
+      "HEVC 3840×2160 @ 60 fps · with sound · frames skipped: 2 · page cost 0.5 ms/frame (max 7)",
     );
   });
 
