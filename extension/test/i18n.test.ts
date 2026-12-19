@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 import { CATALOGS, LANGUAGES, pickLanguage, resetLanguage, setLanguage, t, type Key, type Lang } from "../src/i18n";
 import { en } from "../src/locales/en";
@@ -117,5 +118,14 @@ describe("the model in another language", () => {
     expect(explain("tab_closed")).toBe("вкладку закрито");
     expect(explain("???")).toBe("Щось пішло не так (???).");
     expect(hostCard({ kind: "missing" }, "Linux").button).toBe("Завантажити для Linux");
+  });
+});
+
+describe("the popup page", () => {
+  it("only refers to keys that exist in every language", () => {
+    const html = readFileSync(new URL("../src/popup/popup.html", import.meta.url), "utf8");
+    const keys = [...html.matchAll(/data-i18n(?:-[a-z-]+)?="([^"]+)"/g)].map((m) => m[1] ?? "");
+    expect(keys.length).toBeGreaterThan(10);
+    for (const key of keys) expect(Object.keys(en), key).toContain(key);
   });
 });

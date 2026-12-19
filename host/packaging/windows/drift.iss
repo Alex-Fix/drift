@@ -20,6 +20,7 @@ AppPublisherURL=https://github.com/Alex-Fix/drift
 AppSupportURL=https://github.com/Alex-Fix/drift/issues
 DefaultDirName={localappdata}\Programs\drift
 PrivilegesRequired=lowest
+ShowLanguageDialog=auto
 DisableDirPage=yes
 DisableProgramGroupPage=yes
 OutputDir={#OutputDir}
@@ -35,7 +36,7 @@ UninstallDisplayIcon={app}\drift-host\drift-host.exe
 UninstallDisplayName=drift-host
 
 [Languages]
-; The wizard follows the system language (the user is offered the choice only if it isn't one of these).
+; The wizard follows the system language when it is one of these (ShowLanguageDialog=auto), else asks.
 Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "ukrainian"; MessagesFile: "compiler:Languages\Ukrainian.isl"
 Name: "german"; MessagesFile: "compiler:Languages\German.isl"

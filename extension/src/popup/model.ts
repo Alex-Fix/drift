@@ -131,7 +131,7 @@ export function clock(seconds: number): string {
 }
 
 export function mirrorSummary(info: MirrorInfo, receiver: string): { title: string; detail: string } {
-  const started = `${info.codec === "hevc" ? "HEVC" : "H.264"} ${String(info.width)}×${String(info.height)} @ ${String(info.fps)} fps`;
+  const started = `${info.codec === "hevc" ? "HEVC" : "H.264"} ${String(info.width)}×${String(info.height)} @ ${String(info.fps)} ${t("unit.fps")}`;
   const quality = info.stats?.quality ?? started; // stats follow resizes and step-downs
   if (info.stopped !== undefined) {
     const title =
@@ -220,20 +220,21 @@ export function statRows(info: CastInfo): [string, string][] {
       [t("stat.format"), info.mediaType === "streaming" ? "HLS" : t("stat.file")],
       [t("stat.position"), info.position === undefined ? "—" : clock(info.position)],
       [t("stat.length"), info.duration === undefined ? t("stream.live") : clock(info.duration)],
-      [t("stat.buffered"), info.buffered === undefined ? "—" : `+${String(Math.round(info.buffered))} s`],
+      [t("stat.buffered"), info.buffered === undefined ? "—" : `+${String(Math.round(info.buffered))} ${t("unit.s")}`],
     ];
   }
   const codec = info.codec === "hevc" ? "HEVC" : "H.264";
   const quality =
-    info.stats?.quality ?? `${codec} ${String(info.width)}×${String(info.height)} @ ${String(info.fps)} fps`;
+    info.stats?.quality ??
+    `${codec} ${String(info.width)}×${String(info.height)} @ ${String(info.fps)} ${t("unit.fps")}`;
   const latest = [...(info.bitrate ?? [])].reverse().find((mbps) => mbps > 0);
   const stats = info.stats;
   return [
     [t("stat.quality"), quality],
-    [t("stat.bitrate"), latest === undefined ? "—" : `${latest.toFixed(1)} Mbit/s`],
+    [t("stat.bitrate"), latest === undefined ? "—" : `${latest.toFixed(1)} ${t("unit.mbps")}`],
     [t("stat.dropped"), String(info.hostDropped ?? 0)],
     [t("stat.skipped"), String(stats?.droppedByEncoder ?? 0)],
-    [t("stat.pageCost"), stats === undefined ? "—" : `${String(stats.sendAvgMs)} ms`], // per frame, on the page's thread
+    [t("stat.pageCost"), stats === undefined ? "—" : `${String(stats.sendAvgMs)} ${t("unit.ms")}`], // per frame, on the page's thread
     [
       t("stat.sound"),
       stats === undefined

@@ -24,7 +24,7 @@ export const pl: Catalog = {
   "ui.onThisPage": "Na tej stronie",
   "ui.video": "Film",
   "ui.sendToTv": "Wyślij na telewizor",
-  "ui.sendInstead": "Wyślij ten zamiast tego",
+  "ui.sendInstead": "Wyślij ten zamiast poprzedniego",
 
   "status.searching": "Wyszukiwanie…",
   "status.noTvs":
@@ -32,7 +32,7 @@ export const pl: Catalog = {
   "status.installHost": "Zainstaluj drift-host, aby znaleźć swoje telewizory.",
   "status.hostUnavailable": "drift-host niedostępny",
   "status.needsPairing": "drift musi zostać raz sparowany z {name}.",
-  "status.askingPin": "Pobieranie PIN-u z {name}…",
+  "status.askingPin": "Pobieranie kodu PIN z {name}…",
   "status.typePin": "Wpisz PIN wyświetlony na {name}.",
   "status.pairing": "Parowanie…",
   "status.paired": "Sparowano z {name}.",
@@ -114,6 +114,10 @@ export const pl: Catalog = {
   "stat.format": "Format",
   "stat.position": "Pozycja",
   "stat.length": "Długość",
+  "unit.s": "s",
+  "unit.ms": "ms",
+  "unit.mbps": "Mb/s",
+  "unit.fps": "kl./s",
   "stat.buffered": "W buforze",
   "stat.quality": "Jakość",
   "stat.bitrate": "Przepływność",
