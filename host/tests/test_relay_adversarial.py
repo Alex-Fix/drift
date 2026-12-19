@@ -93,7 +93,10 @@ async def test_a_trickling_request_is_cut_off_in_bounded_time(relay: Relay, monk
             pass
 
     task = asyncio.create_task(trickle())
-    assert await asyncio.wait_for(reader.read(), 2) == b""
+    try:
+        assert await asyncio.wait_for(reader.read(), 2) == b""
+    except ConnectionError:
+        pass  # Windows reports the cut-off as a reset
     await task
     writer.close()
     assert relay._connections == 0
