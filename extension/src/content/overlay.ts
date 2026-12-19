@@ -8,6 +8,7 @@
 // The page never sees inside it: a closed shadow root built with DOM APIs, text set with textContent, and only
 // trusted clicks count (a page can't script a click on a button it can't reach anyway).
 import type { OverlayAction, OverlayActionMessage, OverlayCommand, OverlayMode } from "../messages";
+import { t, type Key } from "../i18n";
 import type { StreamState } from "../protocol";
 import { overlayBox } from "./overlay-layout";
 
@@ -179,13 +180,13 @@ function clock(seconds: number): string {
   return h > 0 ? `${String(h)}:${pad(m)}:${pad(s)}` : `${String(m)}:${pad(s)}`;
 }
 
-const TITLES: Record<StreamState, string> = {
-  loading: "Loading on",
-  playing: "Playing on",
-  paused: "Paused on",
-  ended: "Finished on",
-  stopped: "Stopped on",
-  failed: "Couldn't play on",
+const TITLES: Record<StreamState, Key> = {
+  loading: "stream.loading",
+  playing: "stream.playing",
+  paused: "stream.paused",
+  ended: "stream.ended",
+  stopped: "stream.stopped",
+  failed: "stream.failed",
 };
 
 class Remote {
@@ -200,7 +201,7 @@ class Remote {
   private readonly buffered = el("div", "buffered");
   private readonly position = el("span", "");
   private readonly duration = el("span", "");
-  private readonly toggle = this.button("primary", "Pause", icon("pause", 18));
+  private readonly toggle = this.button("primary", t("ui.pause"), icon("pause", 18));
   private readonly cleanups: (() => void)[] = [];
   private scheduled = false;
 
@@ -220,7 +221,7 @@ class Remote {
     track.append(this.played, this.buffered);
     const scrub = el("div", "scrub");
     Object.assign(this.seek, { type: "range", min: "0", max: "1000", step: "1", value: "0" });
-    this.seek.setAttribute("aria-label", "Position in the video");
+    this.seek.setAttribute("aria-label", t("ui.seek"));
     scrub.append(track, this.knob, this.seek);
     this.scrubber(scrub);
     const times = el("div", "times");
@@ -228,9 +229,9 @@ class Remote {
     const info = el("div", "info");
     info.append(state, scrub, times);
     const controls = el("div", "controls");
-    const back = this.button("back", `Back ${String(SEEK_SECONDS)} seconds`, icon("back", 16));
-    const forward = this.button("forward", `Forward ${String(SEEK_SECONDS)} seconds`, icon("forward", 16));
-    const bring = this.button("text", "Bring back to this page", document.createTextNode("Bring back"));
+    const back = this.button("back", t("ui.backBy", { seconds: SEEK_SECONDS }), icon("back", 16));
+    const forward = this.button("forward", t("ui.forwardBy", { seconds: SEEK_SECONDS }), icon("forward", 16));
+    const bring = this.button("text", t("remote.bringBackLabel"), document.createTextNode(t("remote.bringBack")));
     this.on(back, "back");
     this.on(forward, "forward");
     this.on(this.toggle, "toggle");
@@ -268,7 +269,7 @@ class Remote {
   /** Streaming: what the TV reported. */
   update(state: StreamState, position?: number, duration?: number, buffered?: number): void {
     this.render(
-      `${TITLES[state]} ${this.receiver}`,
+      t(TITLES[state], { receiver: this.receiver }),
       state,
       state !== "playing" && state !== "loading",
       position,
@@ -291,7 +292,7 @@ class Remote {
         ahead = video.buffered.end(i) - video.currentTime;
       }
     }
-    const title = `Mirroring to ${this.receiver}${video.paused ? " · paused" : ""}`;
+    const title = t(video.paused ? "mirror.titlePaused" : "mirror.title", { receiver: this.receiver });
     this.render(title, video.paused ? "paused" : "playing", video.paused, video.currentTime, duration, ahead);
   }
 
@@ -306,7 +307,7 @@ class Remote {
     this.title.textContent = title;
     this.panel.dataset.tone = state === "loading" ? "wait" : state === "playing" ? "on" : "off";
     this.toggle.replaceChildren(icon(paused ? "play" : "pause", 18));
-    this.toggle.setAttribute("aria-label", paused ? "Play" : "Pause");
+    this.toggle.setAttribute("aria-label", t(paused ? "ui.play" : "ui.pause"));
     const known = position !== undefined && duration !== undefined && duration > 0;
     const played = known ? Math.min(1, position / duration) : 0;
     const ahead = known && buffered !== undefined ? Math.min(1 - played, buffered / duration) : 0;
@@ -318,7 +319,8 @@ class Remote {
     this.buffered.style.left = `${String(played * 100)}%`;
     this.buffered.style.width = `${String(ahead * 100)}%`;
     this.position.textContent = position === undefined ? "" : clock(position);
-    this.duration.textContent = duration === undefined ? (position === undefined ? "" : "live") : clock(duration);
+    this.duration.textContent =
+      duration === undefined ? (position === undefined ? "" : t("stream.live")) : clock(duration);
   }
 
   private showPlayed(fraction: number): void {

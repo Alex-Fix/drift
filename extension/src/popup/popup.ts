@@ -3,6 +3,7 @@
 // page-derived URLs only ever become an <img src> (http(s) posters).
 import { findCandidates, type Candidate } from "../content/candidates";
 import type { CastInfo, PopupCall } from "../messages";
+import { applyTranslations, t } from "../i18n";
 import type { DeviceInfo, HostEvent, Request, Response } from "../protocol";
 import {
   DOWNLOAD_URL,
@@ -34,6 +35,7 @@ const RECEIVER_KEY = "receiver";
 const THEME_KEY = "theme";
 const STATS_KEY = "statsOpen";
 const SLOW_START_MS = 3000;
+const SEEK_SECONDS = 10;
 const SPARK = { width: 320, height: 52 };
 
 /** A video in a frame of the active tab: where it is, to send it. */
@@ -97,7 +99,7 @@ const ui = {
 };
 
 let devices: DeviceInfo[] = [];
-let deviceNote = "Searching…"; // what the receiver list says while it's empty
+let deviceNote = t("status.searching"); // what the receiver list says while it's empty
 let device: string | undefined;
 let videos: Located[] = [];
 let video: number | undefined;
@@ -210,7 +212,7 @@ function applyTheme(choice: ThemeChoice): void {
       button.setAttribute("aria-checked", String(theme.id === choice));
       const swatch = el("span", "swatch");
       swatch.style.background = SWATCHES[theme.id];
-      button.append(swatch, theme.name);
+      button.append(swatch, theme.name());
       button.addEventListener("click", () => {
         store(THEME_KEY, theme.id);
         applyTheme(theme.id);
@@ -261,7 +263,7 @@ const selected = (): DeviceInfo | undefined => devices.find((d) => d.id === devi
 
 async function scan(): Promise<void> {
   devices = [];
-  deviceNote = "Searching…";
+  deviceNote = t("status.searching");
   ui.rescan.disabled = true;
   renderDevices();
   try {
@@ -270,11 +272,11 @@ async function scan(): Promise<void> {
     const remembered = await stored(RECEIVER_KEY);
     const known = devices.find((d) => d.id === remembered)?.id;
     device = known ?? pickReceiver(devices, undefined) ?? devices[0]?.id;
-    deviceNote = "No TVs found. Check that the TV is on, and that AirPlay (or Chromecast built-in) is enabled.";
+    deviceNote = t("status.noTvs");
     say("");
   } catch (e) {
     const missing = e instanceof Error && e.message === HOST_MISSING;
-    deviceNote = missing ? "Install drift-host to find your TVs." : "drift-host unavailable";
+    deviceNote = t(missing ? "status.installHost" : "status.hostUnavailable");
     if (missing) void checkHost();
     else sayError(e);
   } finally {
@@ -315,7 +317,7 @@ function renderPairing(): void {
   const current = selected();
   const unpaired = current?.paired === false;
   ui.pairing.hidden = !unpaired;
-  if (current !== undefined && unpaired) ui.pairingText.textContent = `drift needs to pair with ${current.name} once.`;
+  if (current !== undefined && unpaired) ui.pairingText.textContent = t("status.needsPairing", { name: current.name });
   ui.pinForm.hidden = true;
   ui.pairBegin.hidden = false;
 }
@@ -326,14 +328,14 @@ ui.pairBegin.addEventListener("click", () => {
   const current = selected();
   if (current === undefined) return;
   ui.pairBegin.disabled = true; // one pairing at a time: a second pair_begin would cancel the first
-  say(`Asking ${current.name} for a PIN…`);
+  say(t("status.askingPin", { name: current.name }));
   call({ type: "pair_begin", device: current.id })
     .then(() => {
       ui.pairBegin.hidden = true;
       ui.pinForm.hidden = false;
       ui.pin.value = "";
       ui.pin.focus();
-      say(`Type the PIN shown on ${current.name}.`);
+      say(t("status.typePin", { name: current.name }));
     }, sayError)
     .finally(() => {
       ui.pairBegin.disabled = false;
@@ -344,10 +346,10 @@ ui.pinForm.addEventListener("submit", (event) => {
   event.preventDefault();
   const current = selected();
   if (current === undefined || !ui.pin.checkValidity()) return;
-  say("Pairing…");
+  say(t("status.pairing"));
   call({ type: "pair_pin", device: current.id, pin: ui.pin.value }).then(
     async () => {
-      say(`Paired with ${current.name}.`);
+      say(t("status.paired", { name: current.name }));
       await scan();
     },
     (e: unknown) => {
@@ -381,7 +383,7 @@ async function findVideos(): Promise<void> {
 
 function renderVideos(): void {
   if (videos.length === 0) {
-    ui.videos.replaceChildren(empty("No video on this page."));
+    ui.videos.replaceChildren(empty(t("status.noVideo")));
   } else {
     ui.videos.replaceChildren(
       ...videos.map(({ candidate }, i) => {
@@ -406,7 +408,7 @@ function renderVideos(): void {
         const name = el("div", "name", candidate.title);
         name.title = candidate.title;
         const tags = el("div", "tags");
-        tags.append(el("span", "badge", candidate.drm ? "DRM-protected" : modeBadge(candidate)));
+        tags.append(el("span", "badge", candidate.drm ? t("status.drm") : modeBadge(candidate)));
         text.append(name, tags);
         button.append(thumb, text);
         return button;
@@ -419,13 +421,13 @@ function renderVideos(): void {
 function renderSend(): void {
   const chosen = video === undefined ? undefined : videos[video];
   const running = info !== undefined && info.stopped === undefined;
-  ui.sendLabel.textContent = running ? "Send this instead" : "Send to TV";
+  ui.sendLabel.textContent = t(running ? "ui.sendInstead" : "ui.sendToTv");
   const reason = chosen === undefined ? "no_video" : cantSend(selected(), chosen.candidate);
   ui.send.disabled = busy || reason !== undefined;
   if (chosen === undefined) ui.send.title = "";
   else if (reason === "drm") ui.send.title = explain("drm");
   else if (reason === "unpaired") ui.send.title = explain("pairing_required");
-  else if (reason !== undefined) ui.send.title = "Pick a TV that can play it";
+  else if (reason !== undefined) ui.send.title = t("status.pickTv");
   else ui.send.title = sendHint(chosen.candidate);
 }
 
@@ -439,9 +441,9 @@ async function send(located: Located): Promise<void> {
   if (current === undefined) return;
   busy = true;
   renderSend();
-  say(`Connecting to ${current.name}…`);
+  say(t("status.connecting", { name: current.name }));
   const slow = setTimeout(() => {
-    say(`Waiting for ${current.name}… a TV can take up to 20 seconds after the last session.`);
+    say(t("status.waiting", { name: current.name }));
   }, SLOW_START_MS);
   try {
     const { tabId, frameId, index } = located;
@@ -470,7 +472,7 @@ async function refresh(): Promise<void> {
 function renderNow(): void {
   ui.now.hidden = info === undefined;
   if (info === undefined) return;
-  const receiver = devices.find((d) => d.id === info?.device)?.name ?? "the TV";
+  const receiver = devices.find((d) => d.id === info?.device)?.name ?? t("status.theTv");
   const { title, detail } = castSummary(info, receiver);
   const running = info.stopped === undefined;
   const stream = info.kind === "stream" ? info : undefined;
@@ -498,14 +500,14 @@ function renderNow(): void {
   ui.nowControls.hidden = live === undefined;
   if (live !== undefined) {
     const pausing = toggleAction(live) === "pause";
-    ui.toggle.setAttribute("aria-label", pausing ? "Pause" : "Play");
+    ui.toggle.setAttribute("aria-label", t(pausing ? "ui.pause" : "ui.play"));
     ui.iconPause.toggleAttribute("hidden", !pausing);
     ui.iconPlay.toggleAttribute("hidden", pausing);
     ui.back10.disabled = ui.forward10.disabled = live.position === undefined;
   }
   ui.bringBack.hidden = live === undefined;
   ui.stop.hidden = !running || stream?.fallingBack === true;
-  ui.stop.textContent = info.kind === "mirror" ? "Stop mirroring" : "Stop";
+  ui.stop.textContent = t(info.kind === "mirror" ? "ui.stopMirroring" : "ui.stop");
   ui.stop.className = info.kind === "mirror" ? "danger" : "quiet"; // the only action while mirroring
 }
 
@@ -561,7 +563,7 @@ function renderStats(): void {
   }
   ui.statsRows.replaceChildren(
     ...statRows(info).map(([label, value]) => {
-      const row = el("div", label === "Quality" ? "wide" : "");
+      const row = el("div", label === t("stat.quality") ? "wide" : "");
       row.append(el("dt", "", label), el("dd", "", value));
       return row;
     }),
@@ -593,8 +595,8 @@ const seek = (delta: number) =>
     return position === undefined ? undefined : { kind: "stream_control", tabId, action: "seek", position };
   });
 
-ui.back10.addEventListener("click", seek(-10));
-ui.forward10.addEventListener("click", seek(10));
+ui.back10.addEventListener("click", seek(-SEEK_SECONDS));
+ui.forward10.addEventListener("click", seek(SEEK_SECONDS));
 ui.toggle.addEventListener(
   "click",
   onTab((tabId) =>
@@ -620,6 +622,9 @@ ui.rescan.addEventListener("click", () => {
 });
 setInterval(() => void refresh().catch(() => undefined), 1000);
 
+applyTranslations(document);
+ui.back10.setAttribute("aria-label", t("ui.backBy", { seconds: SEEK_SECONDS }));
+ui.forward10.setAttribute("aria-label", t("ui.forwardBy", { seconds: SEEK_SECONDS }));
 applyTheme("auto");
 void stored(THEME_KEY).then((value) => {
   applyTheme(parseTheme(value));
@@ -631,7 +636,7 @@ renderDevices();
 void checkHost().then((usable) => {
   if (usable) void scan();
   else {
-    deviceNote = "Install drift-host to find your TVs.";
+    deviceNote = t("status.installHost");
     renderDevices();
   }
 });
