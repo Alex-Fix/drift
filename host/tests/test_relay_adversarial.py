@@ -1,4 +1,5 @@
 import asyncio
+import contextlib
 import gc
 import logging
 from collections.abc import AsyncIterator
@@ -93,10 +94,8 @@ async def test_a_trickling_request_is_cut_off_in_bounded_time(relay: Relay, monk
             pass
 
     task = asyncio.create_task(trickle())
-    try:
+    with contextlib.suppress(ConnectionError):  # Windows reports the cut-off as a reset
         assert await asyncio.wait_for(reader.read(), 2) == b""
-    except ConnectionError:
-        pass  # Windows reports the cut-off as a reset
     await task
     writer.close()
     assert relay._connections == 0
