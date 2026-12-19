@@ -83,7 +83,12 @@ jobs:
           npm ci
           npm run build:store # without the development `key`
           test "$(jq 'has("key")' dist/manifest.json)" = false
-          cd dist && zip -qr "../drift-extension-$VERSION.zip" . -x "*.map"
+          (cd dist && zip -qr "../drift-extension-$VERSION.zip" . -x "*.map")
+          # For testers: the development build carries the store's public key, so an unpacked drift gets the id the
+          # installers register drift-host for. (The store zip above has no key: loaded unpacked, it gets another id.)
+          npm run build
+          test "$(jq 'has("key")' dist/manifest.json)" = true
+          (cd dist && zip -qr "../drift-extension-$VERSION-unpacked.zip" . -x "*.map")
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

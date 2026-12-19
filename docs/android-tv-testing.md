@@ -5,9 +5,9 @@ Thank you for testing. drift can now send plain MP4 and HLS videos to Android TV
 
 ## Set up
 
-1. Install the dev build of the extension and drift-host from the release page you were sent (the extension is a zip:
-   unzip it, open `chrome://extensions`, turn on Developer mode, **Load unpacked**; drift-host has an installer per
-   system, see [install.md](install.md)).
+1. From the release page you were sent, download **drift-host** for your system (see [install.md](install.md)) and
+   `drift-extension-<version>-unpacked.zip`. Unzip the extension, open `chrome://extensions`, turn on Developer mode,
+   **Load unpacked**, and pick the folder. (Use the `-unpacked` zip: the other extension zip can't be loaded unpacked.)
 2. Open a page with a plain MP4 or HLS video. Two easy ones: any direct `.mp4` link opened in a tab, or a page with a
    `<video src="….mp4">`.
 
