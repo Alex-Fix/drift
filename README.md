@@ -5,6 +5,8 @@
 <p align="center">Send the video you're watching in your browser to your AirPlay TV, Chromecast or Android TV.<br>
 Chrome, Edge, Brave and other Chromium browsers · macOS, Windows and Linux</p>
 
+<p align="center"><a href="https://chromewebstore.google.com/detail/drift/oggklijkemjdmchnglnfodcbicpjcmdn"><b>Get drift from the Chrome Web Store</b></a></p>
+
 ![drift's popup: pick a TV and a video on the page, then Send to TV](docs/store/screenshot-1-send.png)
 
 ## What it does
@@ -29,9 +31,10 @@ three themes: Midnight Glass and Daylight follow your system, and Neon Cinema is
 
 drift comes in two parts: the browser extension, and **drift-host**, a small companion app that talks to your TV.
 
-1. **The extension** from the Chrome Web Store. *The listing is on its way; until then, the extension is in each
-   [release](https://github.com/Alex-Fix/drift/releases) as `drift-extension-<version>.zip` (unzip it, then on
-   `chrome://extensions` turn on Developer mode and choose **Load unpacked**).*
+1. **The extension** from the [Chrome Web Store](https://chromewebstore.google.com/detail/drift/oggklijkemjdmchnglnfodcbicpjcmdn). It also works in Edge, Brave and other Chromium browsers. To
+   try a beta that is not in the store yet, take `drift-extension-<version>-unpacked.zip` from a
+   [release](https://github.com/Alex-Fix/drift/releases) (unzip it, then on `chrome://extensions` turn on Developer
+   mode and choose **Load unpacked**).
 2. **drift-host** from the [latest release](https://github.com/Alex-Fix/drift/releases/latest):
 
    | Your system | Download |

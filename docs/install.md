@@ -10,8 +10,10 @@ Install both, then open the drift popup. If drift-host is missing, the popup say
 
 ## 1. The extension
 
-From the Chrome Web Store (the listing is on its way). Until then, each
-[release](https://github.com/Alex-Fix/drift/releases) has the extension as `drift-extension-<version>.zip`:
+Install it from the [Chrome Web Store](https://chromewebstore.google.com/detail/drift/oggklijkemjdmchnglnfodcbicpjcmdn); it also works in Edge, Brave and other Chromium browsers.
+
+To try a beta that is not in the store yet, each [release](https://github.com/Alex-Fix/drift/releases) has the
+extension as `drift-extension-<version>-unpacked.zip`:
 
 1. Unzip it into a folder you'll keep.
 2. Open `chrome://extensions` (or `edge://extensions`, `brave://extensions`), and turn on **Developer mode**.
