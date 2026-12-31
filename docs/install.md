@@ -93,6 +93,8 @@ restart the browser: it may have started before drift-host was installed.
   isolation") keep devices apart and hide the TV.
 - drift works with AirPlay 2 TVs that pair with a PIN. Apple TV and Macs need Apple's FairPlay, which drift doesn't
   support; they're shown as "can't mirror".
+- On a Mac, open **System Settings › Privacy & Security › Local Network** and allow your browser and drift-host if
+  they are listed. A blocked search shows `No route to host` in the log (below).
 
 **The TV takes a while after the last video.** Some TVs need up to 20 seconds before they accept a new session;
 drift waits and retries by itself.

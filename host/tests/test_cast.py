@@ -5,8 +5,11 @@ import threading
 from collections.abc import Callable
 from types import SimpleNamespace
 from typing import Any
+from uuid import UUID
 
+import pychromecast
 import pytest
+from pychromecast.models import CastInfo
 
 from drift_host import messaging
 from drift_host.airplay import Device
@@ -291,3 +294,65 @@ async def test_stream_start_on_a_cast_receiver_plays_the_url_and_reports_its_sta
     assert (await ask({"type": "stream_stop", "id": "x", "session": session}))["type"] == "ok"
     assert cast.cast.log[-2:] == ["quit_app", "disconnect"]
     await host.close()
+
+
+def _info(uuid: int, model: str, cast_type: str | None) -> CastInfo:
+    return CastInfo(set(), UUID(int=uuid), model, model, "192.0.2.1", 8009, cast_type, None)
+
+
+class _Discovery:
+    """pychromecast's discovery and type lookup, with no network."""
+
+    def __init__(self, monkeypatch: pytest.MonkeyPatch, infos: list[CastInfo], types: dict[str, str]) -> None:
+        self.responders: list[_Responder] = []
+        self.asked: list[str] = []
+
+        def create() -> _Responder:
+            self.responders.append(_Responder())
+            return self.responders[-1]
+
+        def discover(timeout: float, zeroconf_instance: _Responder) -> tuple[list[CastInfo], Any]:
+            assert not zeroconf_instance.closed
+            return infos, SimpleNamespace(stop_discovery=zeroconf_instance.close)
+
+        def cast_type(info: CastInfo, zc: _Responder, timeout: float) -> CastInfo:
+            assert info.model_name is not None
+            assert not zc.closed
+            self.asked.append(info.model_name)
+            return _info(info.uuid.int, info.model_name, types[info.model_name])
+
+        monkeypatch.setattr(pychromecast.discovery, "create_zeroconf", create)
+        monkeypatch.setattr(pychromecast.discovery, "discover_chromecasts", discover)
+        monkeypatch.setattr(pychromecast.dial, "get_cast_type", cast_type)
+
+
+class _Responder:
+    closed = False
+
+    def close(self) -> None:
+        self.closed = True
+
+
+async def test_a_tv_of_an_unlisted_model_is_asked_what_it_is_and_listed(monkeypatch: pytest.MonkeyPatch) -> None:
+    infos = [_info(1, "KIVI", None), _info(2, "Soundbar", None), _info(3, "Chromecast", "cast")]
+    discovery = _Discovery(monkeypatch, infos, {"KIVI": "cast", "Soundbar": "audio"})
+    devices = await CastReceivers().scan(1)
+    assert [d.model for d in devices] == ["KIVI", "Chromecast"]
+    assert sorted(discovery.asked) == ["KIVI", "Soundbar"]
+
+
+async def test_each_scan_uses_its_own_responder_and_leaves_the_shared_one_alone(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    discovery = _Discovery(monkeypatch, [_info(3, "Chromecast", "cast")], {})
+    receivers = CastReceivers()
+    shared = receivers._zeroconf = _Responder()  # what connecting uses
+    await receivers.scan(1)
+    assert len(await receivers.scan(1)) == 1
+    assert [r.closed for r in discovery.responders] == [True, True]
+    assert not shared.closed
+
+
+async def test_a_receiver_that_gives_an_odd_answer_is_still_listed(monkeypatch: pytest.MonkeyPatch) -> None:
+    _Discovery(monkeypatch, [_info(1, "KIVI", None)], {})  # no type for it: the lookup raises
+    assert [d.model for d in await CastReceivers().scan(1)] == ["KIVI"]

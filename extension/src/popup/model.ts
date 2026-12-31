@@ -315,3 +315,8 @@ export function hostCard(
     button,
   };
 }
+
+/** What the empty TV list says. macOS can block the helper's search (Local Network permission) without asking. */
+export function noTvsNote(platform: Platform | undefined): string {
+  return platform === "macOS" ? `${t("status.noTvs")} ${t("status.noTvsMac")}` : t("status.noTvs");
+}

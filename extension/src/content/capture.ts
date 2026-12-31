@@ -6,6 +6,7 @@
 // whole tab in an offscreen document, and this script only reports where the video is on screen.
 import type { Placement } from "../capture/crop";
 import { CAST_LADDER, LADDER, chooseVideoConfig, encoderSupports, type Choice } from "../capture/ladder";
+import { keepMuted } from "../capture/mute";
 import { aacSupported } from "../capture/aac";
 import { Pipeline } from "../capture/pipeline";
 import {
@@ -30,7 +31,7 @@ class Capture {
   async prepare(index: number, cast: boolean): Promise<PrepareResult> {
     const video = document.querySelectorAll("video")[index];
     if (video === undefined) return { ok: false, error: "no_video" };
-    if (video.mediaKeys !== null) return { ok: false, error: "drm" }; // never captured, not even by the fallback
+    if (video.mediaKeys != null) return { ok: false, error: "drm" }; // never captured, not even by the fallback
     this.video = video;
     try {
       this.stream = video.captureStream();
@@ -65,15 +66,8 @@ class Capture {
     const video = this.stream?.getVideoTracks()[0];
     if (this.stream === undefined || this.choice === undefined || video === undefined) throw new Error("prepare");
     const port = this.connect();
-    // Sound on the receiver only, like AirPlay; restored when mirroring stops. captureStream() keeps capturing a
-    // muted element's sound (verified live on the Samsung, implementation step 8).
-    const element = this.video;
-    if (element !== undefined && !element.muted) {
-      element.muted = true;
-      this.cleanups.push(() => {
-        element.muted = false;
-      });
-    }
+    // Sound on the receiver only, like AirPlay; restored when mirroring stops.
+    if (this.video !== undefined) this.cleanups.push(keepMuted(this.video));
     this.pipeline = new Pipeline({
       session,
       choice: this.choice,

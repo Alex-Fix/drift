@@ -25,6 +25,7 @@ import {
   statRows,
   statsBadge,
   toggleAction,
+  noTvsNote,
 } from "../src/popup/model";
 import type { DeviceInfo } from "../src/protocol";
 
@@ -380,5 +381,13 @@ describe("the companion app", () => {
 
   it("links only to drift's own releases", () => {
     expect(DOWNLOAD_URL).toBe("https://github.com/Alex-Fix/drift/releases/latest");
+  });
+});
+
+describe("noTvsNote", () => {
+  it("points to the Local Network permission on a Mac only", () => {
+    expect(noTvsNote("macOS")).toContain("Local Network");
+    expect(noTvsNote("Windows")).not.toContain("Local Network");
+    expect(noTvsNote(undefined)).toBe(noTvsNote("Linux"));
   });
 });

@@ -20,7 +20,9 @@ import {
   parseTheme,
   pickReceiver,
   pickVideo,
+  noTvsNote,
   platformOf,
+  type Platform,
   progress,
   seekTarget,
   sendHint,
@@ -243,8 +245,7 @@ async function checkHost(): Promise<boolean> {
   const problem = hostProblem(error, version, chrome.runtime.getManifest().version);
   ui.host.hidden = problem === undefined;
   if (problem === undefined) return true; // usable, or another error the scan will report
-  const platform = (navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData?.platform;
-  const card = hostCard(problem, platformOf(platform ?? navigator.platform));
+  const card = hostCard(problem, currentPlatform());
   ui.hostTitle.textContent = card.title;
   ui.hostText.textContent = card.text;
   ui.hostDownloadLabel.textContent = card.button;
@@ -256,6 +257,11 @@ ui.hostDownload.addEventListener("click", () => {
     window.close();
   });
 });
+
+function currentPlatform(): Platform | undefined {
+  const platform = (navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData?.platform;
+  return platformOf(platform ?? navigator.platform);
+}
 
 // ---- receivers ---------------------------------------------------------------------------------------------------
 
@@ -272,7 +278,7 @@ async function scan(): Promise<void> {
     const remembered = await stored(RECEIVER_KEY);
     const known = devices.find((d) => d.id === remembered)?.id;
     device = known ?? pickReceiver(devices, undefined) ?? devices[0]?.id;
-    deviceNote = t("status.noTvs");
+    deviceNote = noTvsNote(currentPlatform());
     say("");
   } catch (e) {
     const missing = e instanceof Error && e.message === HOST_MISSING;

@@ -29,6 +29,8 @@ export const de: Catalog = {
   "status.searching": "Suche läuft…",
   "status.noTvs":
     "Keine Fernseher gefunden. Prüfe, ob der Fernseher eingeschaltet und AirPlay (oder Chromecast built-in) aktiviert ist.",
+  "status.noTvsMac":
+    "Prüfe auf einem Mac auch Systemeinstellungen › Datenschutz & Sicherheit › Lokales Netzwerk und erlaube deinen Browser und drift-host, falls sie dort stehen.",
   "status.installHost": "Installiere drift-host, um deine Fernseher zu finden.",
   "status.hostUnavailable": "drift-host nicht verfügbar",
   "status.needsPairing": "drift muss einmalig mit {name} gekoppelt werden.",

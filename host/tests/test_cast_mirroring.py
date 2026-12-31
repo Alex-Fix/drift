@@ -275,3 +275,16 @@ def test_delta_frames_before_the_first_keyframe_are_ignored(clip: tuple[VideoCon
     seg = Segmenter(audio=False)
     seg.video(samples[1].data, 0, False, config)
     assert seg._pending is None and not seg._segment
+
+
+def test_sound_captured_while_the_video_encoder_warmed_up_is_kept(
+    clip: tuple[VideoConfig, list[fmp4.VideoSample]],
+) -> None:
+    config, samples = clip
+    seg = Segmenter(audio=True)
+    for ts in (0, 500_000, 1_000_000):  # µs; the picture starts at 500 ms but arrives after all three
+        seg.audio_frame(b"frame", ts)
+    seg.video(samples[0].data, 500_000, True, config)
+    # The frame from before the picture is left out; the others sit where they were captured.
+    assert [start for start, _ in seg._frames] == [0, 1024]
+    assert seg._audio_base == 0
