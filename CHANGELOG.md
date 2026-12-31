@@ -5,7 +5,15 @@ All notable changes to drift. The extension and the host share one version
 
 ## [Unreleased]
 
+### Fixed
+- **Android TV and Chromecast:** TVs of models the Cast library doesn't list are now found, and searching again or
+  connecting after a search no longer fails.
+- **Pages served over http** no longer show every video as DRM-protected.
+- **Mirroring:** the sound no longer runs ahead of the picture by the video encoder's start-up time, and players that
+  unmute themselves (YouTube) stay muted on the computer.
+
 ### Added
+- When no TV is found on a Mac, the popup points to the Local Network permission.
 - **Chrome Web Store.** drift is now listed in the [Chrome Web Store](https://chromewebstore.google.com/detail/drift/oggklijkemjdmchnglnfodcbicpjcmdn); the install instructions in the README and `docs/install.md` point there.
 - **Languages.** The popup, the remote on the page and the extension's name and description are now in English,
   Ukrainian, German, Spanish, French and Polish, following the browser's language (other languages show English).

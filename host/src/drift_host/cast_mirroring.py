@@ -54,6 +54,7 @@ class Segmenter:
         self._first_ts: int | None = None  # µs of the first video frame
         self._audio_base: int | None = None  # samples between the first video frame and the first AAC frame
         self._audio_index = 0
+        self._early: deque[tuple[int, bytes]] = deque(maxlen=MAX_PENDING_AUDIO)  # (ts, AAC frame) before video
         self._pending: tuple[bytes, int, bool] | None = None  # (data, 90 kHz time, keyframe)
         self._segment: list[fmp4.VideoSample] = []
         self._segment_start = 0
@@ -82,6 +83,10 @@ class Segmenter:
             return inits, done  # nothing can start before a keyframe
         if self._first_ts is None:
             self._first_ts = ts
+            # The video encoder takes a while to deliver its first frame; the sound captured meanwhile is still wanted.
+            while self._early:
+                audio_ts, frame = self._early.popleft()
+                self.audio_frame(frame, audio_ts)
         t = max(0, (ts - self._first_ts) * fmp4.VIDEO_TIMESCALE // 1_000_000)
         if self._pending is not None:
             pdata, pt, pkey = self._pending
@@ -99,10 +104,15 @@ class Segmenter:
         return inits, done
 
     def audio_frame(self, data: bytes, ts: int) -> None:
-        if not self.audio or self._first_ts is None:
-            return  # nothing to align to yet: audio before the first video frame is dropped
+        if not self.audio:
+            return
+        if self._first_ts is None:
+            self._early.append((ts, data))  # nothing to align to yet
+            return
         if self._audio_base is None:
-            self._audio_base = max(0, (ts - self._first_ts) * AAC_44100_STEREO.rate // 1_000_000)
+            if ts < self._first_ts:
+                return  # from before the picture starts
+            self._audio_base = (ts - self._first_ts) * AAC_44100_STEREO.rate // 1_000_000
         self._frames.append((self._audio_base + self._audio_index * fmp4.AAC_FRAME_SAMPLES, data))
         self._audio_index += 1
         while len(self._frames) > MAX_PENDING_AUDIO:

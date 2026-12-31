@@ -31,6 +31,8 @@ export const en = {
   // ---- popup.ts: statuses and notes ----
   "status.searching": "Searching…",
   "status.noTvs": "No TVs found. Check that the TV is on, and that AirPlay (or Chromecast built-in) is enabled.",
+  "status.noTvsMac":
+    "On a Mac, also check System Settings › Privacy & Security › Local Network, and allow your browser and drift-host if they are listed.",
   "status.installHost": "Install drift-host to find your TVs.",
   "status.hostUnavailable": "drift-host unavailable",
   "status.needsPairing": "drift needs to pair with {name} once.",

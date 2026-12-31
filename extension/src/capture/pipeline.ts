@@ -120,6 +120,9 @@ export class Pipeline {
     while (!this.stopped) {
       const { value: captured, done } = await reader.read();
       if (done) break;
+      // Place the track when its first frame is captured. Waiting for the encoder's first output would add its
+      // start-up time to this track for the whole session, and the sound would run ahead of the picture.
+      this.clock.map("video", captured.timestamp);
       let frame = this.cropped(captured);
       if (frame === undefined) continue;
       const size = { width: frame.displayWidth, height: frame.displayHeight };
@@ -230,6 +233,7 @@ export class Pipeline {
     while (!this.stopped) {
       const { value: data, done } = await reader.read();
       if (done) break;
+      this.clock.map("audio", data.timestamp); // as for video: before the AAC encoder's start-up
       if (data.sampleRate !== AUDIO_SAMPLE_RATE) {
         data.close();
         this.stats.audio = "unavailable";

@@ -29,6 +29,8 @@ export const uk: Catalog = {
   "status.searching": "Пошук…",
   "status.noTvs":
     "Телевізорів не знайдено. Перевірте, що телевізор увімкнено і що AirPlay (або вбудований Chromecast) активний.",
+  "status.noTvsMac":
+    "На Mac також перевірте Системні параметри › Приватність і безпека › Локальна мережа та дозвольте свій браузер і drift-host, якщо вони там є.",
   "status.installHost": "Встановіть drift-host, щоб знайти свої телевізори.",
   "status.hostUnavailable": "drift-host недоступний",
   "status.needsPairing": "drift потрібно один раз спарити з {name}.",

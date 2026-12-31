@@ -42,7 +42,7 @@ Non-goals (v1)
 | **Cross-platform** | Capture and encoding in the browser (same code on all OSes). Only the hardware-encoder ladder differs (Linux Chrome often lacks HEVC encode → H.264 1080p). |
 | **Protocol** | New control messages, one event and a media message — all within `"v": 1` (old peers answer `unknown_type`). |
 | **Receivers** | Samsung via mirroring (`Screen`), HAP-paired. Apple TV / Mac mirroring expected to work through the same path (untested). |
-| **No DRM** | `captureStream()` fails on EME video; `mediaKeys !== null` is refused up front. |
+| **No DRM** | `captureStream()` fails on EME video; `mediaKeys != null` is refused up front (it is `undefined` on http pages). |
 | **Dependencies** | Our own AirPlay 2 mirroring sender in the host (no OSS sender library assumed). pyatv stays for scan/pair. ffmpeg only for making spike test clips, never at runtime. **Unverified:** that HAP-derived keys suffice without FairPlay `fp-setup` → Phase 0. |
 
 ## Chosen approach

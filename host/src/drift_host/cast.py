@@ -14,6 +14,8 @@ import contextlib
 import logging
 import threading
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from typing import TYPE_CHECKING, Any, Protocol
 
 from drift_host.airplay import Device
@@ -28,6 +30,7 @@ log = logging.getLogger(__name__)
 ID_PREFIX = "cast:"  # device ids: `cast:<uuid>`, so a Cast receiver never collides with an AirPlay identifier
 CONNECT_TIMEOUT = 8.0  # seconds to reach the receiver
 COMMAND_TIMEOUT = 5.0
+TYPE_TIMEOUT = 5.0  # seconds to ask a receiver of an unlisted model what it is
 CONTENT_TYPES: dict[MediaType, str] = {"file": "video/mp4", "streaming": "application/x-mpegURL"}
 
 
@@ -218,6 +221,25 @@ def _is_cast_error(error: Exception) -> bool:
     return isinstance(error, PyChromecastError)
 
 
+def _typed(infos: list[CastInfo], zc: Any) -> list[CastInfo]:
+    """Fill in `cast_type`. pychromecast only knows it for listed models, so ask the others (many Android TVs)."""
+    import pychromecast
+
+    def ask(info: CastInfo) -> CastInfo:
+        if info.cast_type:
+            return info
+        try:
+            return pychromecast.dial.get_cast_type(info, zc, timeout=TYPE_TIMEOUT)
+        except Exception:  # one odd receiver must not lose the others
+            log.warning("could not tell what a Cast receiver is", exc_info=True)
+            return replace(info, cast_type="cast")  # as pychromecast does when it can't reach one: better listed
+
+    if not infos:
+        return []
+    with ThreadPoolExecutor(max_workers=len(infos)) as pool:  # together: the wait doesn't add up per receiver
+        return list(pool.map(ask, infos))
+
+
 class CastReceivers:
     """Cast receivers found by mDNS; `open_stream` connects to one found by the last scan."""
 
@@ -233,8 +255,17 @@ class CastReceivers:
     def _discover(self, listen: float) -> list[Device]:
         import pychromecast
 
-        infos, browser = pychromecast.discovery.discover_chromecasts(timeout=listen, zeroconf_instance=self._zc())
-        browser.stop_discovery()
+        # A responder of its own: stop_discovery() closes the one it is given, and connecting still needs `_zc()`.
+        zc = pychromecast.discovery.create_zeroconf()
+        browser = None
+        try:
+            infos, browser = pychromecast.discovery.discover_chromecasts(timeout=listen, zeroconf_instance=zc)
+            infos = _typed(infos, zc)
+        finally:
+            if browser is None:
+                zc.close()
+            else:
+                browser.stop_discovery()
         devices = []
         for info in infos:
             if info.cast_type != "cast":  # speakers ("audio") and groups don't play video
@@ -264,7 +295,7 @@ class CastReceivers:
         return CastPlayback(self._connect, device, on_state=on_state)
 
     def _zc(self) -> Any:
-        """One mDNS responder for scanning and connecting, on IPv4 only (the way pychromecast does it)."""
+        """The mDNS responder for connecting, on IPv4 only (the way pychromecast does it)."""
         import zeroconf
 
         with self._lock:

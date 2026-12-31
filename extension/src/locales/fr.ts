@@ -29,6 +29,8 @@ export const fr: Catalog = {
   "status.searching": "Recherche…",
   "status.noTvs":
     "Aucun téléviseur trouvé. Vérifiez qu’il est allumé et qu’AirPlay (ou Chromecast intégré) est activé.",
+  "status.noTvsMac":
+    "Sur un Mac, vérifiez aussi Réglages Système › Confidentialité et sécurité › Réseau local, et autorisez votre navigateur et drift-host s’ils y figurent.",
   "status.installHost": "Installez drift-host pour trouver vos téléviseurs.",
   "status.hostUnavailable": "drift-host indisponible",
   "status.needsPairing": "drift doit être associé une fois avec {name}.",

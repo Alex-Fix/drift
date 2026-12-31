@@ -32,7 +32,7 @@ export function findCandidates(): Candidate[] {
       position: video.currentTime,
       poster: /^https?:\/\//i.test(video.poster) && video.poster.length <= 2048 ? video.poster : undefined,
       playing: !video.paused,
-      drm: video.mediaKeys !== null,
+      drm: video.mediaKeys != null, // undefined on http pages
     };
   });
 }
